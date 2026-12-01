@@ -8,12 +8,13 @@ import {
 import { SearchClient } from "../search/searchClient";
 import { LocalStore } from "../store/db";
 import { Workspace } from "../sync/workspace";
-import type {
-  FileRecord,
-  RepoMeta,
-  RepoSummary,
-  SyncStatus,
-  UserInfo,
+import {
+  type FileRecord,
+  isListed,
+  type RepoMeta,
+  type RepoSummary,
+  type SyncStatus,
+  type UserInfo,
 } from "../types";
 
 const POLL_INTERVAL_MS = 60_000;
@@ -38,6 +39,8 @@ interface AppState {
   /** 同じリポジトリを別のタブが開いている */
   blocked: boolean;
   files: ReadonlyMap<string, FileRecord>;
+  /** ツリーに載るpathの集合が変わった時だけ、filesに差し替える。ツリーの組み立てはファイル数に比例して重いので、文書の編集のたびには行わない */
+  treeFiles: ReadonlyMap<string, FileRecord>;
   /** リモートの内容で置き換わる度に増える。開いているエディタを作り直す合図 */
   revisions: Record<string, number>;
   status: SyncStatus;
@@ -55,6 +58,7 @@ export const useApp = create<AppState>(() => ({
   repoError: null,
   blocked: false,
   files: new Map(),
+  treeFiles: new Map(),
   revisions: {},
   status: { phase: "idle" },
   toast: null,
@@ -197,6 +201,7 @@ async function closeRepo(): Promise<void> {
   useApp.setState({
     workspace: null,
     files: new Map(),
+    treeFiles: new Map(),
     revisions: {},
     repoError: null,
     blocked: false,
@@ -211,13 +216,22 @@ async function openRepo(fullName: string): Promise<void> {
   }
   try {
     const workspace = await Workspace.open(store, client, fullName, {
-      onFiles: (files, replaced) => {
-        if (useApp.getState().workspace !== workspace) return;
-        const revisions = { ...useApp.getState().revisions };
+      onFiles: (files, changed, replaced) => {
+        const previous = useApp.getState();
+        if (previous.workspace !== workspace) return;
+        const revisions = { ...previous.revisions };
         for (const path of replaced) {
           revisions[path] = (revisions[path] ?? 0) + 1;
         }
-        useApp.setState({ files, revisions });
+        const treeChanged = changed.some(
+          (path) =>
+            isListed(previous.files.get(path)) !== isListed(files.get(path)),
+        );
+        useApp.setState({
+          files,
+          revisions,
+          treeFiles: treeChanged ? files : previous.treeFiles,
+        });
         search.setFiles(files);
       },
       onStatus: (status) => {
@@ -228,7 +242,11 @@ async function openRepo(fullName: string): Promise<void> {
         }
       },
     });
-    useApp.setState({ workspace, files: workspace.files });
+    useApp.setState({
+      workspace,
+      files: workspace.files,
+      treeFiles: workspace.files,
+    });
     search.setFiles(workspace.files);
     lastSyncAt = Date.now();
     void workspace.sync();

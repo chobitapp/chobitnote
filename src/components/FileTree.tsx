@@ -2,7 +2,7 @@ import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { basename, dirname, joinPath, validateName } from "../lib/paths";
 import { attempt, navigate, showToast, useApp } from "../state/app";
 import type { Workspace } from "../sync/workspace";
-import { type FileRecord, isDeleted, isDirty } from "../types";
+import { type FileRecord, isDeleted, isDirty, isListed } from "../types";
 import {
   ChevronIcon,
   FileIcon,
@@ -21,7 +21,6 @@ interface TreeNode {
   name: string;
   path: string;
   children: TreeNode[] | null;
-  file?: FileRecord;
 }
 
 type Editing =
@@ -40,14 +39,13 @@ function buildTree(files: ReadonlyMap<string, FileRecord>): TreeNode[] {
     return node;
   };
   for (const file of files.values()) {
-    if (isDeleted(file) && !file.conflict) continue;
+    if (!isListed(file)) continue;
     const parent = folderOf(dirname(file.path));
     if (basename(file.path) === KEEP_FILE) continue;
     parent.children?.push({
       name: basename(file.path),
       path: file.path,
       children: null,
-      file,
     });
   }
   const sort = (node: TreeNode) => {
@@ -97,9 +95,10 @@ function useExpanded(repo: string, currentPath: string | null) {
 
 export function FileTree({ workspace }: { workspace: Workspace }) {
   const files = useApp((state) => state.files);
+  const treeFiles = useApp((state) => state.treeFiles);
   const repo = workspace.meta.fullName;
   const currentPath = useApp((state) => state.route.path);
-  const tree = useMemo(() => buildTree(files), [files]);
+  const tree = useMemo(() => buildTree(treeFiles), [treeFiles]);
   const { expanded, update } = useExpanded(repo, currentPath);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -215,6 +214,7 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
           );
         }
         const isOpen = expanded.has(node.path);
+        const file = isFolder ? undefined : files.get(node.path);
         return (
           <div key={node.path} {...(isFolder ? dropHandlers(node.path) : {})}>
             {/* biome-ignore lint/a11y/noStaticElementInteractions: ドラッグでの移動は補助の操作で、同じ移動は名前の変更からもできる */}
@@ -253,19 +253,19 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
                 <span
                   className={[
                     "tree-name",
-                    node.file && node.file.text === null ? "is-muted" : "",
-                    node.file && isDeleted(node.file) ? "is-deleted" : "",
+                    file && file.text === null ? "is-muted" : "",
+                    file && isDeleted(file) ? "is-deleted" : "",
                   ].join(" ")}
                 >
                   {node.name}
                 </span>
-                {node.file?.conflict ? (
+                {file?.conflict ? (
                   <span className="tree-mark tree-mark-warn" title="競合">
                     !
                   </span>
                 ) : (
-                  node.file &&
-                  isDirty(node.file) && (
+                  file &&
+                  isDirty(file) && (
                     <span className="tree-mark" title="未コミット">
                       ●
                     </span>

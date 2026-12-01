@@ -40,6 +40,11 @@ export function isDeleted(file: FileRecord): boolean {
   return file.localSha === null;
 }
 
+/** サイドバーのツリーに載るファイルか。削除済みでも、競合が残っている間は載る */
+export function isListed(file: FileRecord | undefined): boolean {
+  return file !== undefined && (!isDeleted(file) || Boolean(file.conflict));
+}
+
 export interface RepoSummary {
   fullName: string;
   private: boolean;

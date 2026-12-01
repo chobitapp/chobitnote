@@ -20,8 +20,12 @@ const MAX_COMMIT_ATTEMPTS = 3;
 const SYMLINK_MODE = "120000";
 
 export interface WorkspaceEvents {
-  /** replacedは、リモートの内容で置き換わったpath */
-  onFiles(files: ReadonlyMap<string, FileRecord>, replaced: string[]): void;
+  /** changedは書き換えたか消したpath、replacedはそのうちリモートの内容で置き換わったpath */
+  onFiles(
+    files: ReadonlyMap<string, FileRecord>,
+    changed: string[],
+    replaced: string[],
+  ): void;
   onStatus(status: SyncStatus): void;
 }
 
@@ -549,7 +553,11 @@ export class Workspace {
     for (const path of removed) next.delete(path);
     for (const file of put) next.set(file.path, file);
     this.fileMap = next;
-    this.events.onFiles(next, replaced);
+    this.events.onFiles(
+      next,
+      [...removed, ...put.map((file) => file.path)],
+      replaced,
+    );
     this.emitStatus();
     const repo = this.repoMeta.fullName;
     await this.store.apply({
