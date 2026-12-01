@@ -129,6 +129,10 @@ function SyncFooter() {
       text = "GitHub との連携が切れました";
       action = <a href="/api/auth/login">再連携</a>;
       break;
+    case "tooLarge":
+      tone = "warn";
+      text = "リポジトリが大きすぎる為、同期を止めています";
+      break;
     case "error":
       tone = "warn";
       text = status.message ?? "同期に失敗しました";

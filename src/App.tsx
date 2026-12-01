@@ -33,6 +33,7 @@ function RepoView() {
   const blocked = useApp((state) => state.blocked);
   const repoError = useApp((state) => state.repoError);
   const auth = useApp((state) => state.auth);
+  const status = useApp((state) => state.status);
   const path = useApp((state) => state.route.path);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [seenPath, setSeenPath] = useState(path);
@@ -41,14 +42,20 @@ function RepoView() {
     setSidebarOpen(false);
   }
 
-  if (!workspace) {
+  // 取り込み済みのコピーがある時は、未コミットの変更を読めるよう画面は開いたままにする
+  const tooLarge =
+    workspace && status.phase === "tooLarge" && !workspace.isCloned
+      ? `${status.message}。`
+      : null;
+
+  if (!workspace || tooLarge) {
     return (
       <div className="notice">
         <h1>chobitnote</h1>
         <p>
           {blocked
             ? "このリポジトリは別のタブで開いています。編集内容の食い違いを防ぐ為、同時に開けるのは1つのタブだけです。"
-            : (repoError ?? "リポジトリを開いています…")}
+            : (tooLarge ?? repoError ?? "リポジトリを開いています…")}
         </p>
         <div className="notice-actions">
           {blocked && (

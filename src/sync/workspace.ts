@@ -34,6 +34,16 @@ interface CommitUnit {
   message?: string;
 }
 
+/** GitHubがファイル一覧を途中で打ち切る大きさのリポジトリ。一覧に無いpathの有無が分からないので、取り込みもコミットもできない */
+export class RepoTooLargeError extends Error {
+  constructor() {
+    super(
+      "このリポジトリはファイル数が多く、GitHub がファイル一覧を途中で打ち切る為、chobitnote では扱えません",
+    );
+    this.name = "RepoTooLargeError";
+  }
+}
+
 /** 1つのリポジトリのローカルコピーを持ち、GitHubとの取り込みとコミットを行う */
 export class Workspace {
   private fileMap: Map<string, FileRecord>;
@@ -45,6 +55,7 @@ export class Workspace {
   >();
   private status: SyncStatus = { phase: "idle" };
   private disposed = false;
+  private tooLarge = false;
   private readonly commitIdleMs: number;
 
   private constructor(
@@ -290,13 +301,21 @@ export class Workspace {
   }
 
   private async pull(): Promise<void> {
+    if (this.tooLarge) throw new RepoTooLargeError();
     const { fullName, branch } = this.repoMeta;
     const head = await this.github.getHead(fullName, branch);
     if (!head || head.commitSha === this.repoMeta.headSha) return;
 
     const cloning = this.repoMeta.headSha === null;
     this.setStatus({ phase: cloning ? "cloning" : "pulling" });
-    const { entries } = await this.github.getTree(fullName, head.treeSha);
+    const { entries, truncated } = await this.github.getTree(
+      fullName,
+      head.treeSha,
+    );
+    if (truncated) {
+      this.tooLarge = true;
+      throw new RepoTooLargeError();
+    }
     const remote: RemoteFile[] = entries
       .filter((entry) => entry.type === "blob")
       .map(({ path, sha, mode }) => ({ path, sha, mode }));
@@ -390,6 +409,8 @@ export class Workspace {
   }
 
   private async commit(unit: CommitUnit): Promise<void> {
+    // 一覧に無いpathへのコミットは、GitHub上の見えていないファイルを上書きしうる
+    if (this.tooLarge) throw new RepoTooLargeError();
     const { fullName, branch } = this.repoMeta;
     for (let attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt++) {
       const targets = unit.paths
@@ -594,6 +615,9 @@ function defaultMessage(targets: FileRecord[]): string {
 function toErrorStatus(error: unknown): SyncStatus {
   if (error instanceof UnauthenticatedError) {
     return { phase: "unauthenticated", message: error.message };
+  }
+  if (error instanceof RepoTooLargeError) {
+    return { phase: "tooLarge", message: error.message };
   }
   // fetchは通信できない時にTypeErrorを投げる
   if (error instanceof TypeError || globalThis.navigator?.onLine === false) {

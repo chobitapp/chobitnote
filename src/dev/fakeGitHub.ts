@@ -21,6 +21,8 @@ export class FakeGitHub {
   readonly branch = "main";
   private state: FakeState = { blobs: {}, trees: {}, commits: {}, head: "" };
   onChange?: (state: FakeState) => void;
+  /** tree APIが1回で返すエントリ数の上限。超えた分は返さず、truncatedを立てる */
+  treeLimit = Number.POSITIVE_INFINITY;
 
   static async create(
     files: Record<string, string>,
@@ -124,9 +126,10 @@ export class FakeGitHub {
     if (method === "GET" && path.startsWith(`${repo}/git/trees/`)) {
       const tree = this.state.trees[path.slice(`${repo}/git/trees/`.length)];
       if (!tree) return json({ message: "Not Found" }, 404);
+      const entries = Object.entries(tree);
       return json({
-        truncated: false,
-        tree: Object.entries(tree).map(([entryPath, entry]) => ({
+        truncated: entries.length > this.treeLimit,
+        tree: entries.slice(0, this.treeLimit).map(([entryPath, entry]) => ({
           path: entryPath,
           type: "blob",
           ...entry,

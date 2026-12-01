@@ -7,8 +7,12 @@ import { Workspace } from "./workspace";
 
 let dbCount = 0;
 
-async function setup(files: Record<string, string>) {
+async function setup(
+  files: Record<string, string>,
+  prepare?: (remote: FakeGitHub) => void,
+) {
   const remote = await FakeGitHub.create(files);
+  prepare?.(remote);
   const client = new GitHubClient(
     { getToken: async () => "test", invalidate: () => {} },
     remote.fetch,
@@ -122,4 +126,21 @@ test("再読み込みしても、未コミットの変更はローカルに残�
 
   await reopened.sync();
   expect(remote.read("a.md")).toBe("offline edit\n");
+});
+
+test("ファイル一覧が打ち切られたリポジトリでは、一覧に無いファイルを上書きするコミットをしない", async () => {
+  const { remote, workspace } = await setup(
+    { "a.md": "a\n", "b.md": "theirs\n" },
+    (fake) => {
+      fake.treeLimit = 1;
+    },
+  );
+  const commitsBefore = remote.log.length;
+
+  await workspace.createFile("b.md", "mine\n");
+  await workspace.flush();
+  await workspace.sync();
+
+  expect(remote.read("b.md")).toBe("theirs\n");
+  expect(remote.log.length).toBe(commitsBefore);
 });

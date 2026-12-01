@@ -60,6 +60,7 @@ export type SyncPhase =
   | "committing"
   | "offline"
   | "unauthenticated"
+  | "tooLarge"
   | "error";
 
 export interface SyncStatus {
