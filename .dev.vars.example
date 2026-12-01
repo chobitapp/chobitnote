@@ -1,0 +1,4 @@
+# GitHub Appの設定値。.dev.varsにコピーして値を入れる
+GITHUB_APP_SLUG=your-app-slug
+GITHUB_CLIENT_ID=Iv23xxxxxxxxxxxxxxxx
+GITHUB_CLIENT_SECRET=

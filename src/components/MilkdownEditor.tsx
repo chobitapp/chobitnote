@@ -1,0 +1,110 @@
+import { Crepe } from "@milkdown/crepe";
+import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import { useEffect, useRef } from "react";
+import { openMermaidLightbox, renderMermaid } from "../editor/mermaid";
+import "@milkdown/crepe/theme/common/style.css";
+
+interface Props {
+  markdown: string;
+  onChange: (markdown: string) => void;
+  resolveImage: (url: string) => Promise<string>;
+  uploadImage: (file: File) => Promise<string>;
+}
+
+/** 開く文書を変える時は、keyを変えて作り直す。markdownは最初の1回だけ読む */
+export function MilkdownEditor(props: Props) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const host = document.createElement("div");
+    root.append(host);
+    //エディタは図の要素をHTML文字列にして挿入し直すので、要素に付けたlistenerは残らない
+    host.addEventListener("click", (event) => {
+      const figure = (event.target as Element).closest(".mermaid-figure");
+      if (figure) openMermaidLightbox(figure.innerHTML);
+    });
+
+    const original = propsRef.current.markdown;
+    //エディタが書き出すMarkdownは、開いただけでも元の表記と違う事がある。編集していない文書を変更扱いにしない為に、開いた直後の書き出し結果を覚えておく
+    let baseline: string | null = null;
+    let last = original;
+    const emit = (markdown: string) => {
+      if (baseline === null) return;
+      const next = markdown === baseline ? original : markdown;
+      if (next === last) return;
+      last = next;
+      propsRef.current.onChange(next);
+    };
+
+    //同じブロックの古い描画が新しい描画を上書きしないよう、依頼した順に1つずつ描く
+    let rendering: Promise<void> = Promise.resolve();
+    const crepe = new Crepe({
+      root: host,
+      defaultValue: original,
+      featureConfigs: {
+        [Crepe.Feature.Placeholder]: {
+          text: "本文を入力。「/」でブロックを挿入",
+        },
+        [Crepe.Feature.CodeMirror]: {
+          previewOnlyByDefault: true,
+          previewLabel: "",
+          previewToggleText: (previewOnly) =>
+            previewOnly ? "編集" : "コードを隠す",
+          searchPlaceholder: "言語を検索",
+          noResultText: "見つかりません",
+          copyText: "コピー",
+          renderPreview: (language, content, applyPreview) => {
+            if (language.toLowerCase() !== "mermaid" || content.trim() === "") {
+              return null;
+            }
+            rendering = rendering
+              .then(() => renderMermaid(content))
+              .then(applyPreview);
+            return undefined;
+          },
+        },
+        [Crepe.Feature.ImageBlock]: {
+          proxyDomURL: (url) => propsRef.current.resolveImage(url),
+          onUpload: (file) => propsRef.current.uploadImage(file),
+          inlineOnUpload: (file) => propsRef.current.uploadImage(file),
+          blockOnUpload: (file) => propsRef.current.uploadImage(file),
+          inlineUploadButton: "アップロード",
+          inlineUploadPlaceholderText: "または画像の URL を貼り付け",
+          blockUploadButton: "画像をアップロード",
+          blockUploadPlaceholderText: "または画像の URL を貼り付け",
+          blockCaptionPlaceholderText: "キャプションを入力",
+        },
+      },
+    });
+    //書き出す箇条書きの記号を元の文書に合わせ、編集していない行の差分を減らす
+    const bullet = /^[ \t]*([-*+])[ \t]/m.exec(original)?.[1] ?? "-";
+    crepe.editor.config((ctx) => {
+      ctx.update(remarkStringifyOptionsCtx, (options) => ({
+        ...options,
+        bullet: bullet as "-" | "*" | "+",
+      }));
+    });
+    crepe.on((listener) => {
+      listener.markdownUpdated((_ctx, markdown) => emit(markdown));
+    });
+    const ready = crepe.create().then(() => {
+      baseline = crepe.getMarkdown();
+    });
+
+    return () => {
+      host.hidden = true;
+      void ready
+        .then(() => {
+          //変更の通知は遅延して届くので、閉じる前に最後の内容を拾う
+          emit(crepe.getMarkdown());
+          return crepe.destroy();
+        })
+        .finally(() => host.remove());
+    };
+  }, []);
+
+  return <div className="editor-root" ref={rootRef} />;
+}

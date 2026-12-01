@@ -1,0 +1,95 @@
+# chobitnote
+
+GitHubリポジトリをデータストアにする、ブラウザで動くMarkdownエディタ。
+
+会員登録は無く、GitHub Appをリポジトリにインストールすると使える。文書はブラウザのIndexedDBにコピーされ、編集するとGitHubへ自動でコミットされる。
+
+## 機能
+
+- 記法が見えないWYSIWYG編集。編集モードと閲覧モードの切り替えは無い
+- Mermaidのコードブロックを図として表示する。図をクリックすると拡大する
+- サイドバーでのファイルとフォルダの作成、改名、移動、削除
+- ブラウザ内の全文検索。日本語は2文字ずつに分けて索引する
+- 入力が止まって5秒後に、ファイル単位で自動コミットする
+- オフラインでも編集でき、接続が戻るとコミットする
+- 同じファイルがGitHub上でも変更されていた時は、上書きせず、どちらを残すか選ぶ画面を出す
+
+## 開発
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm dev
+```
+
+GitHub Appを作る前でも、デモモードで画面を確かめられる。デモモードはGitHubの代わりに、localStorageに保存する擬似リポジトリへコミットする。開発サーバーでだけ有効になる。
+
+<http://localhost:5173/gh/demo/notes?demo>
+
+その他のコマンドは次の通り。
+
+| コマンド         | 内容                    |
+| ---------------- | ----------------------- |
+| `pnpm test`      | テストを実行する        |
+| `pnpm check`     | Biomeのlintと整形の検査 |
+| `pnpm format`    | Biomeで整形する         |
+| `pnpm typecheck` | 型検査                  |
+| `pnpm build`     | 本番用にビルドする      |
+
+## GitHub Appの作成
+
+GitHubのトークン発行はブラウザから直接呼べないので、Cloudflare Workerの `/api/auth/*` がトークン交換を行う。そのためにGitHub Appを1つ作る。
+
+1. <https://github.com/settings/apps/new> を開く
+2. 次の通りに設定して作成する
+   - Homepage URL: 配信先のURL
+   - Callback URL: `http://localhost:5173/api/auth/callback` と、本番の `https://<配信先>/api/auth/callback`
+   - Expire user authorization tokens: 有効
+   - Request user authorization (OAuth) during installation: 有効
+   - Webhook: Activeを外す
+   - Repository permissions: Contentsを `Read and write` にする。Metadataは自動で `Read-only` になる
+   - Where can this GitHub App be installed: 自分以外にも使わせるなら `Any account`
+3. 作成後の画面でClient IDを控え、Client secretを生成する
+4. `.dev.vars.example` を `.dev.vars` にコピーし、値を入れる
+   - `GITHUB_APP_SLUG`: AppのURL `https://github.com/apps/<slug>` の `<slug>`
+   - `GITHUB_CLIENT_ID`: Client ID
+   - `GITHUB_CLIENT_SECRET`: Client secret
+
+## デプロイ
+
+Cloudflare Workersに、静的ファイルとWorkerをまとめて配信する。
+
+```bash
+pnpm wrangler secret put GITHUB_APP_SLUG
+```
+
+```bash
+pnpm wrangler secret put GITHUB_CLIENT_ID
+```
+
+```bash
+pnpm wrangler secret put GITHUB_CLIENT_SECRET
+```
+
+```bash
+pnpm run deploy
+```
+
+`pnpm deploy` はpnpm自身のコマンドなので、`run` を付ける。
+
+## 仕組み
+
+- 認証: Workerがアクセストークンとリフレッシュトークンを `HttpOnly` cookieに保存する。ブラウザのJavaScriptは `/api/auth/token` からアクセストークンだけを受け取り、GitHub APIを直接呼ぶ。文書の内容はWorkerを通らない
+- 取り込み: ブランチの先頭のtreeを取得し、`.md` `.markdown` `.mdx` `.txt` の内容をGraphQLでまとめて取得してIndexedDBに保存する。それ以外のファイルはpathとshaだけを持つ
+- コミット: Git Data APIでtreeとコミットを作り、ブランチをfast-forwardで進める。進められなかった時はリモートを取り込んでからやり直す
+- 競合: ファイルごとに、同期済みのblob shaと現在の内容のblob shaを持つ。両方が変わっていたファイルは競合として残し、解決するまでコミットしない
+- 排他: 1つのリポジトリを編集できるタブは1つだけにしている。2つのタブが同じローカルコピーを別々に書き換えると、未コミットの変更が食い違う
+
+## 制限
+
+- 対象はデフォルトブランチだけ
+- エディタがMarkdownを書き出すので、編集したファイルは表の桁揃えや強調の記号が統一される。開いただけのファイルは変更しない。箇条書きの記号は元の文書に合わせる
+- 全文検索の索引はページを開くたびにメモリ上に作る
+- GitHubのtree APIが省略を返す大きさのリポジトリは、全ファイルを取り込めない
