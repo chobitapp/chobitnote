@@ -5,7 +5,7 @@ import {
   GitHubError,
   UnauthenticatedError,
 } from "../github/client";
-import { SearchIndex } from "../search/searchIndex";
+import { SearchClient } from "../search/searchClient";
 import { LocalStore } from "../store/db";
 import { Workspace } from "../sync/workspace";
 import type {
@@ -60,7 +60,7 @@ export const useApp = create<AppState>(() => ({
   toast: null,
 }));
 
-export const searchIndex = new SearchIndex();
+export const search = new SearchClient();
 
 let store: LocalStore;
 let client: GitHubClient;
@@ -193,6 +193,7 @@ async function closeRepo(): Promise<void> {
   }
   releaseRepoLock?.();
   releaseRepoLock = null;
+  search.reset();
   useApp.setState({
     workspace: null,
     files: new Map(),
@@ -217,6 +218,7 @@ async function openRepo(fullName: string): Promise<void> {
           revisions[path] = (revisions[path] ?? 0) + 1;
         }
         useApp.setState({ files, revisions });
+        search.setFiles(files);
       },
       onStatus: (status) => {
         if (useApp.getState().workspace !== workspace) return;
@@ -227,6 +229,7 @@ async function openRepo(fullName: string): Promise<void> {
       },
     });
     useApp.setState({ workspace, files: workspace.files });
+    search.setFiles(workspace.files);
     lastSyncAt = Date.now();
     void workspace.sync();
   } catch (error) {

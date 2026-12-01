@@ -1,6 +1,7 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { basename, dirname } from "../lib/paths";
-import { navigate, retrySync, searchIndex, useApp } from "../state/app";
+import type { SearchHit } from "../search/searchIndex";
+import { navigate, retrySync, search, useApp } from "../state/app";
 import type { Workspace } from "../sync/workspace";
 import { isDirty } from "../types";
 import { FileTree } from "./FileTree";
@@ -44,22 +45,36 @@ export function Sidebar({ workspace }: { workspace: Workspace }) {
 function SearchResults({ repo, query }: { repo: string; query: string }) {
   const files = useApp((state) => state.files);
   const currentPath = useApp((state) => state.route.path);
-  const deferredQuery = useDeferredValue(query);
-  const deferredFiles = useDeferredValue(files);
+  const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [indexing, setIndexing] = useState(false);
 
-  const hits = useMemo(() => {
-    searchIndex.update(deferredFiles);
-    return searchIndex.search(deferredQuery, deferredFiles);
-  }, [deferredQuery, deferredFiles]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filesは渡さないが、内容が変わったら検索し直す
+  useEffect(() => {
+    let stale = false;
+    const searching = search.search(query);
+    setIndexing(search.busy);
+    void searching.then((found) => {
+      if (stale) return;
+      setHits(found);
+      setIndexing(false);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [query, files]);
 
   return (
     <div className="search-results">
       <p className="search-count">
-        {hits.length === 0
-          ? "一致するファイルはありません"
-          : `${hits.length} 件`}
+        {indexing
+          ? "索引を作成中…"
+          : hits === null
+            ? ""
+            : hits.length === 0
+              ? "一致するファイルはありません"
+              : `${hits.length} 件`}
       </p>
-      {hits.map((hit) => (
+      {hits?.map((hit) => (
         <button
           type="button"
           key={hit.path}

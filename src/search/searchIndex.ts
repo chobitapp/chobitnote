@@ -1,6 +1,5 @@
 import MiniSearch from "minisearch";
 import { basename } from "../lib/paths";
-import { type FileRecord, isDeleted } from "../types";
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/u;
 const WORD = /[\p{L}\p{N}_]/u;
@@ -47,54 +46,46 @@ export interface SearchHit {
   snippet: SnippetPart[];
 }
 
-interface Doc {
+export interface SearchDoc {
   path: string;
-  name: string;
   text: string;
 }
 
+interface IndexedDoc extends SearchDoc {
+  name: string;
+}
+
 export class SearchIndex {
-  private readonly mini = new MiniSearch<Doc>({
+  private readonly mini = new MiniSearch<IndexedDoc>({
     idField: "path",
     fields: ["name", "text"],
     tokenize,
     searchOptions: { combineWith: "AND", prefix: true, boost: { name: 2 } },
   });
-  private readonly indexed = new Map<string, string>();
+  private readonly texts = new Map<string, string>();
 
-  /** 索引をfilesの現在の内容に合わせる。内容が変わったファイルだけ入れ替える */
-  update(files: ReadonlyMap<string, FileRecord>): void {
-    for (const path of [...this.indexed.keys()]) {
-      const file = files.get(path);
-      if (!file || isDeleted(file) || file.text === null) {
-        this.mini.discard(path);
-        this.indexed.delete(path);
-      }
-    }
-    for (const file of files.values()) {
-      if (file.text === null || file.localSha === null) continue;
-      if (this.indexed.get(file.path) === file.localSha) continue;
-      if (this.indexed.has(file.path)) this.mini.discard(file.path);
-      this.mini.add({
-        path: file.path,
-        name: basename(file.path),
-        text: file.text,
-      });
-      this.indexed.set(file.path, file.localSha);
+  /** putの文書を索引に載せ、removeのpathを索引から外す。既に載っているpathは内容を入れ替える */
+  apply(put: SearchDoc[], remove: string[]): void {
+    for (const path of remove) this.drop(path);
+    for (const doc of put) {
+      this.drop(doc.path);
+      this.mini.add({ ...doc, name: basename(doc.path) });
+      this.texts.set(doc.path, doc.text);
     }
   }
 
-  search(
-    query: string,
-    files: ReadonlyMap<string, FileRecord>,
-    limit = 50,
-  ): SearchHit[] {
+  private drop(path: string): void {
+    if (!this.texts.delete(path)) return;
+    this.mini.discard(path);
+  }
+
+  search(query: string, limit = 50): SearchHit[] {
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (terms.length === 0) return [];
     const hits: SearchHit[] = [];
     for (const result of this.mini.search(query)) {
       const path = String(result.id);
-      const text = files.get(path)?.text ?? "";
+      const text = this.texts.get(path) ?? "";
       const haystack = `${path}\n${text}`.toLowerCase();
       // 2文字ずつの索引は、離れた位置の文字の組でも一致する。語がそのまま含まれる文書だけを残す
       if (!terms.every((term) => haystack.includes(term))) continue;
