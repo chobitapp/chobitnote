@@ -1606,6 +1606,29 @@ mark {
   --crepe-shadow-2: 0 2px 6px 2px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.2);
 }
 
+/* 本文の左に出るブロック操作のハンドル。読み書きの邪魔にならないよう普段は薄くし、指したら濃くする。
+   行を移る時は滑らせず、その場で消えて移った先で現れる（src/editor/blockHandle.ts） */
+.milkdown .milkdown-block-handle {
+  transition: opacity 80ms ease-out;
+}
+
+.milkdown .milkdown-block-handle[data-show="true"] {
+  opacity: 0.3;
+}
+
+.milkdown
+  .milkdown-block-handle[data-show="true"]:is(
+    :hover,
+    :focus-within,
+    :has(.operation-item.active)
+  ) {
+  opacity: 1;
+}
+
+.milkdown .milkdown-block-handle[data-show="true"].is-moving {
+  opacity: 0;
+}
+
 .milkdown .ProseMirror {
   padding: 16px 72px 160px;
 }

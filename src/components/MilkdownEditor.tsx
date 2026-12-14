@@ -5,6 +5,7 @@ import {
   remarkStringifyOptionsCtx,
 } from "@milkdown/kit/core";
 import { useEffect, useRef } from "react";
+import { fadeBlockHandleMoves } from "../editor/blockHandle";
 import { openMermaidLightbox, renderMermaid } from "../editor/mermaid";
 import "@milkdown/crepe/theme/common/style.css";
 
@@ -29,6 +30,7 @@ export function MilkdownEditor(props: Props) {
     if (!root) return;
     const host = document.createElement("div");
     root.append(host);
+    const stopFadingHandle = fadeBlockHandleMoves(host);
     //エディタは図の要素をHTML文字列にして挿入し直すので、要素に付けたlistenerは残らない
     host.addEventListener("click", (event) => {
       const figure = (event.target as Element).closest(".mermaid-figure");
@@ -161,6 +163,7 @@ export function MilkdownEditor(props: Props) {
     });
 
     return () => {
+      stopFadingHandle();
       host.hidden = true;
       void ready
         .then(() => {
