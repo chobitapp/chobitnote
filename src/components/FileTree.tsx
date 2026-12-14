@@ -208,9 +208,9 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 依頼を受けた時だけ入力欄を出す
   useEffect(() => {
-    if (!newFileRequested) return;
-    useUi.setState({ newFileRequested: false });
-    startNew("new-file", "");
+    if (newFileRequested === null) return;
+    useUi.setState({ newFileRequested: null });
+    startNew("new-file", newFileRequested);
   }, [newFileRequested]);
 
   const cancelEditing = (viaBlur: boolean) => {

@@ -7,7 +7,7 @@ import { Home } from "./components/Home";
 import { CloseIcon } from "./components/icons";
 import { SEARCH_INPUT_ID, Sidebar } from "./components/Sidebar";
 import { TabBar } from "./components/TabBar";
-import { basename } from "./lib/paths";
+import { basename, dirname } from "./lib/paths";
 import { usePresence } from "./lib/usePresence";
 import { dismissToast, navigate, useApp } from "./state/app";
 import {
@@ -70,6 +70,23 @@ export function App() {
   );
 }
 
+/**
+ * ショートカットで作る新しいファイルの置き場所。ファイル一覧の行にフォーカスがあればその階層、
+ * それ以外の所では開いているファイルと同じ階層にする
+ */
+function newFileParent(): string {
+  const item = document.activeElement?.closest<HTMLElement>(
+    "[role=treeitem][data-path]",
+  );
+  if (item?.dataset.path !== undefined) {
+    const path = item.dataset.path;
+    // フォルダの行にはaria-expandedがある。フォルダならその中、ファイルなら同じフォルダに作る
+    return item.hasAttribute("aria-expanded") ? path : dirname(path);
+  }
+  const current = useApp.getState().route.path;
+  return current ? dirname(current) : "";
+}
+
 function RepoView() {
   const workspace = useApp((state) => state.workspace);
   const blocked = useApp((state) => state.blocked);
@@ -84,7 +101,7 @@ function RepoView() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isNewFileShortcut(event)) {
         event.preventDefault();
-        requestNewFile();
+        requestNewFile(newFileParent());
         return;
       }
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;

@@ -20,8 +20,8 @@ interface UiState {
   /** 広い画面で、サイドバーを畳んでいるか */
   sidebarHidden: boolean;
   confirm: ConfirmRequest | null;
-  /** ファイル一覧の外から、新しいファイルの入力欄を出すよう頼まれている */
-  newFileRequested: boolean;
+  /** ファイル一覧の外から、新しいファイルの入力欄を出すよう頼まれている時の、作成先のフォルダ。""は最上位 */
+  newFileRequested: string | null;
   /** 開いた直後に本文へフォーカスを移すファイル。作成した直後に、そのまま書き始められるようにする */
   focusEditorPath: string | null;
 }
@@ -30,7 +30,7 @@ export const useUi = create<UiState>(() => ({
   drawerOpen: false,
   sidebarHidden: localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1",
   confirm: null,
-  newFileRequested: false,
+  newFileRequested: null,
   focusEditorPath: null,
 }));
 
@@ -90,9 +90,10 @@ export function isNewFileShortcut(event: KeyboardEvent): boolean {
   return primary && event.altKey && !event.shiftKey && event.code === "KeyN";
 }
 
-export function requestNewFile(): void {
+/** 新しいファイルの入力欄を、parent のフォルダの中に出す */
+export function requestNewFile(parent = ""): void {
   revealSidebar();
-  useUi.setState({ newFileRequested: true });
+  useUi.setState({ newFileRequested: parent });
 }
 
 /** 取り消せない操作の前に確認する。確認されたらtrue */

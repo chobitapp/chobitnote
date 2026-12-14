@@ -40,7 +40,7 @@ export function Sidebar({
 
   // 新しいファイルの入力欄はファイル一覧に出すので、検索結果を出していたら一覧に戻す
   useEffect(() => {
-    if (newFileRequested) setQuery("");
+    if (newFileRequested !== null) setQuery("");
   }, [newFileRequested]);
 
   // 引き出しを開いたら中へフォーカスを移し、閉じたら開くボタンへ戻す

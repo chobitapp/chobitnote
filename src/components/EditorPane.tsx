@@ -35,7 +35,7 @@ export function EditorPane({ workspace }: { workspace: Workspace }) {
                 <button
                   type="button"
                   className="button-primary"
-                  onClick={requestNewFile}
+                  onClick={() => requestNewFile()}
                 >
                   新しいファイルを作成
                 </button>
