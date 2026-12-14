@@ -9,6 +9,7 @@ import {
   useApp,
 } from "../state/app";
 import type { RepoSummary } from "../types";
+import { BrandLogo } from "./BrandLogo";
 
 export function Home() {
   const auth = useApp((state) => state.auth);
@@ -19,7 +20,9 @@ export function Home() {
   return (
     <div className="home">
       <header className="home-header">
-        <h1>chobitnote</h1>
+        <h1>
+          <BrandLogo size="large" />
+        </h1>
         <p>GitHub リポジトリを、そのままノートにする Markdown エディタ</p>
       </header>
 

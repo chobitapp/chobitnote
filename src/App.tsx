@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BrandLogo } from "./components/BrandLogo";
 import { EditorPane } from "./components/EditorPane";
 import { Home } from "./components/Home";
 import { Sidebar } from "./components/Sidebar";
@@ -51,7 +52,9 @@ function RepoView() {
   if (!workspace || tooLarge) {
     return (
       <div className="notice">
-        <h1>chobitnote</h1>
+        <h1>
+          <BrandLogo size="large" />
+        </h1>
         <p>
           {blocked
             ? "このリポジトリは別のタブで開いています。編集内容の食い違いを防ぐ為、同時に開けるのは1つのタブだけです。"

@@ -4,6 +4,7 @@ import type { SearchHit } from "../search/searchIndex";
 import { navigate, retrySync, search, useApp } from "../state/app";
 import type { Workspace } from "../sync/workspace";
 import { isDirty } from "../types";
+import { BrandLogo } from "./BrandLogo";
 import { FileTree } from "./FileTree";
 import { RepoIcon, SearchIcon } from "./icons";
 
@@ -13,6 +14,9 @@ export function Sidebar({ workspace }: { workspace: Workspace }) {
 
   return (
     <aside className="sidebar">
+      <div className="brand">
+        <BrandLogo />
+      </div>
       <button
         type="button"
         className="repo-switch"

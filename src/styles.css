@@ -1,38 +1,67 @@
+/*
+ * 色・角丸は chobitmail / chobitfile / chobittask が使う AstryX の neutral テーマに合わせる。
+ * 無彩色を基調にし、シリーズ共通のピンク（--brand）はロゴと要所の差し色にだけ使う。
+ * chobittask と同じく、毎日開く道具なのでダークモードを残し、neutral テーマのダーク側の値を使う。
+ */
 :root {
   --bg: #ffffff;
-  --bg-side: #f6f6f3;
-  --bg-hover: #ebebe6;
-  --bg-active: #e1e6e2;
-  --text: #1f2328;
-  --text-muted: #6a6f75;
-  --border: #e2e2dd;
-  --accent: #2f6f5e;
+  --bg-side: #fafafa;
+  --bg-hover: rgba(0, 0, 0, 0.05);
+  --bg-active: rgba(0, 0, 0, 0.065);
+  --text: #171717;
+  --text-muted: #737373;
+  --border: rgba(0, 0, 0, 0.08);
+  --accent: #262626;
   --accent-text: #ffffff;
+  /* ロゴの製品名バッジと同色。文字に使うときはコントラストを取るため一段暗い --brand-text を使う */
+  --brand: #ff6699;
+  --brand-text: #c43d6e;
+  --brand-soft: rgba(255, 102, 153, 0.16);
+  --ok: #0d8626;
   --warn: #b25e09;
   --warn-bg: #fdf3e2;
-  --mark: #ffe58a;
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 12px;
   --font:
-    -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP",
-    "Yu Gothic UI", "Segoe UI", sans-serif;
+    -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", "Yu Gothic UI",
+    Meiryo, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-logo: "Jersey 15", ui-monospace, monospace;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1b1c1e;
-    --bg-side: #151617;
-    --bg-hover: #26282b;
-    --bg-active: #2a3531;
-    --text: #e4e5e7;
-    --text-muted: #9a9da2;
-    --border: #2d2f33;
-    --accent: #6fbfa6;
-    --accent-text: #10201b;
+    --bg: #1b1b1b;
+    --bg-side: #202020;
+    --bg-hover: rgba(255, 255, 255, 0.05);
+    --bg-active: rgba(255, 255, 255, 0.09);
+    --text: #fafafa;
+    --text-muted: #a3a3a3;
+    --border: rgba(255, 255, 255, 0.1);
+    --accent: #ebebeb;
+    --accent-text: #171717;
+    --brand-text: #ff8fb3;
+    --brand-soft: rgba(255, 102, 153, 0.2);
+    --ok: #26a756;
     --warn: #e6a550;
     --warn-bg: #33291a;
-    --mark: #6b5a12;
   }
+}
+
+/* ロゴの文字専用。英字だけを含む。読み込み前はフォールバックのまま描き、後から差し替えない */
+@font-face {
+  font-family: "Jersey 15";
+  font-style: normal;
+  font-weight: 400;
+  font-display: optional;
+  src: url("/fonts/jersey15-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 * {
@@ -120,7 +149,7 @@ a {
 .button-primary {
   display: inline-block;
   padding: 9px 18px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
@@ -134,7 +163,7 @@ a {
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-muted);
 }
@@ -151,7 +180,7 @@ a {
   transform: translateX(-50%);
   max-width: min(480px, calc(100vw - 32px));
   padding: 10px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--text);
   color: var(--bg);
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
@@ -169,9 +198,9 @@ a {
 
 .home-header h1,
 .notice h1 {
-  margin: 0;
-  font-size: 28px;
-  letter-spacing: -0.01em;
+  margin: 0 0 8px;
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .home-header p {
@@ -181,14 +210,18 @@ a {
 
 .home-card {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 20px;
   margin-bottom: 16px;
 }
 
+/* chobitmail の節見出しと同じく、左にブランド色の縦線を引く */
 .home-card h2 {
   margin: 0 0 12px;
+  padding-left: 0.5em;
+  border-left: 3px solid var(--brand);
   font-size: 14px;
+  line-height: 1.4;
 }
 
 .home-card > p:first-child {
@@ -242,7 +275,7 @@ a {
   gap: 4px 8px;
   padding: 10px 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   text-align: left;
 }
@@ -279,7 +312,7 @@ a {
 .conflict-actions button {
   padding: 7px 14px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 
@@ -359,7 +392,7 @@ a {
 .tab.is-active {
   background: var(--bg);
   color: var(--text);
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 2px 0 var(--brand);
 }
 
 .tab-label {
@@ -446,14 +479,69 @@ a {
 
 /* ---- サイドバー ---- */
 
+.brand {
+  flex: none;
+  padding: 14px 16px 6px;
+}
+
+.brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-logo);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.brand-logo__icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  border-radius: 4px;
+}
+
+.brand-logo__wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 1;
+  font-size: 1.25rem;
+}
+
+.brand-logo--large {
+  gap: 10px;
+}
+
+.brand-logo--large .brand-logo__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+}
+
+.brand-logo--large .brand-logo__wordmark {
+  font-size: 2.25rem;
+}
+
+.brand-logo__chobit {
+  color: var(--text);
+}
+
+.brand-logo__product {
+  margin-inline-start: 0.06em;
+  padding: 0 0.12em;
+  background: var(--brand);
+  color: #ffffff;
+}
+
 .repo-switch {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 8px 8px 4px;
+  margin: 4px 8px;
   padding: 7px 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   font-weight: 600;
   text-align: left;
@@ -476,7 +564,7 @@ a {
   margin: 4px 12px 8px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text-muted);
 }
@@ -544,7 +632,7 @@ a {
 .tree-row {
   display: flex;
   align-items: center;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding-right: 4px;
 }
 
@@ -615,7 +703,7 @@ a {
 .tree-mark {
   flex: none;
   font-size: 8px;
-  color: var(--accent);
+  color: var(--brand-text);
 }
 
 .tree-mark-warn {
@@ -649,7 +737,7 @@ a {
   width: 100%;
   padding: 7px 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   text-align: left;
 }
@@ -680,7 +768,7 @@ a {
 }
 
 mark {
-  background: var(--mark);
+  background: var(--brand-soft);
   color: inherit;
   border-radius: 2px;
 }
@@ -712,7 +800,7 @@ mark {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--ok);
 }
 
 .sync-dot-pending {
@@ -741,7 +829,7 @@ mark {
   margin-bottom: 6px;
   padding: 5px 8px;
   border: 1px solid var(--warn);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--warn-bg);
   color: var(--warn);
   text-align: left;
@@ -802,7 +890,7 @@ mark {
 .frontmatter {
   margin: 8px 72px 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   color: var(--text-muted);
 }
@@ -844,14 +932,14 @@ mark {
 
 .image-view img {
   max-width: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .conflict {
   margin: 4px 20px 12px;
   padding: 12px 16px;
   border: 1px solid var(--warn);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--warn-bg);
 }
 
@@ -874,7 +962,7 @@ mark {
   max-height: 240px;
   overflow: auto;
   padding: 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   font-family: var(--font-mono);
   white-space: pre-wrap;
@@ -885,21 +973,21 @@ mark {
 .milkdown {
   --crepe-color-background: var(--bg);
   --crepe-color-on-background: var(--text);
-  --crepe-color-surface: #f6f6f3;
-  --crepe-color-surface-low: #ecece7;
-  --crepe-color-on-surface: #1f2328;
-  --crepe-color-on-surface-variant: #55595e;
-  --crepe-color-outline: #a8aaa6;
-  --crepe-color-primary: #2f6f5e;
-  --crepe-color-secondary: #d6e3dd;
-  --crepe-color-on-secondary: #10201b;
-  --crepe-color-inverse: #2a2c2f;
-  --crepe-color-on-inverse: #f0f0f0;
+  --crepe-color-surface: #fafafa;
+  --crepe-color-surface-low: #f2f2f2;
+  --crepe-color-on-surface: #171717;
+  --crepe-color-on-surface-variant: #525252;
+  --crepe-color-outline: #a3a3a3;
+  --crepe-color-primary: #262626;
+  --crepe-color-secondary: #ebebeb;
+  --crepe-color-on-secondary: #171717;
+  --crepe-color-inverse: #262626;
+  --crepe-color-on-inverse: #fafafa;
   --crepe-color-inline-code: #a8381f;
   --crepe-color-error: #ba1a1a;
-  --crepe-color-hover: #ebebe6;
-  --crepe-color-selected: #d5ded9;
-  --crepe-color-inline-area: #e4e4df;
+  --crepe-color-hover: #f0f0f0;
+  --crepe-color-selected: #e5e5e5;
+  --crepe-color-inline-area: #f0f0f0;
   --crepe-base-font-size: 16px;
   --crepe-font-title: var(--font);
   --crepe-font-default: var(--font);
@@ -910,21 +998,21 @@ mark {
 
 @media (prefers-color-scheme: dark) {
   .milkdown {
-    --crepe-color-surface: #151617;
-    --crepe-color-surface-low: #222427;
-    --crepe-color-on-surface: #d6d7d9;
-    --crepe-color-on-surface-variant: #a4a7ab;
-    --crepe-color-outline: #6f7377;
-    --crepe-color-primary: #6fbfa6;
-    --crepe-color-secondary: #2f4a41;
-    --crepe-color-on-secondary: #dcefe8;
-    --crepe-color-inverse: #e5e5e5;
-    --crepe-color-on-inverse: #2a2a2a;
+    --crepe-color-surface: #202020;
+    --crepe-color-surface-low: #262626;
+    --crepe-color-on-surface: #e5e5e5;
+    --crepe-color-on-surface-variant: #a3a3a3;
+    --crepe-color-outline: #6f6f6f;
+    --crepe-color-primary: #ebebeb;
+    --crepe-color-secondary: #3a3a3a;
+    --crepe-color-on-secondary: #fafafa;
+    --crepe-color-inverse: #ebebeb;
+    --crepe-color-on-inverse: #171717;
     --crepe-color-inline-code: #f08a6c;
     --crepe-color-error: #ff6666;
-    --crepe-color-hover: #26282b;
-    --crepe-color-selected: #33403b;
-    --crepe-color-inline-area: #2b2d30;
+    --crepe-color-hover: #262626;
+    --crepe-color-selected: #333333;
+    --crepe-color-inline-area: #2a2a2a;
   }
 }
 
@@ -960,7 +1048,7 @@ mark {
 
 .mermaid-error {
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--warn-bg);
   color: var(--warn);
   font-family: var(--font-mono);
@@ -976,7 +1064,7 @@ mark {
   max-height: none;
   padding: 24px;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
   cursor: zoom-out;
 }
