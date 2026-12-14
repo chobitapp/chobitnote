@@ -3,10 +3,6 @@ type Mermaid = typeof import("mermaid").default;
 let loading: Promise<Mermaid> | null = null;
 let sequence = 0;
 
-function isDark(): boolean {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
-}
-
 function loadMermaid(): Promise<Mermaid> {
   loading ??= import("mermaid").then((module) => module.default);
   return loading;
@@ -18,7 +14,7 @@ export async function renderMermaid(code: string): Promise<HTMLElement> {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
-    theme: isDark() ? "dark" : "neutral",
+    theme: "neutral",
     fontFamily: "inherit",
   });
   const id = `mermaid-${sequence++}`;

@@ -1,7 +1,7 @@
 /*
  * 色・角丸は chobitmail / chobitfile / chobittask が使う AstryX の neutral テーマに合わせる。
  * 無彩色を基調にし、シリーズ共通のピンク（--brand）はロゴと要所の差し色にだけ使う。
- * chobittask と同じく、毎日開く道具なのでダークモードを残し、neutral テーマのダーク側の値を使う。
+ * chobitmail・chobitfile と同じくライト固定にする。
  */
 :root {
   --bg: #ffffff;
@@ -29,26 +29,7 @@
     Meiryo, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-logo: "Jersey 15", ui-monospace, monospace;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1b1b1b;
-    --bg-side: #202020;
-    --bg-hover: rgba(255, 255, 255, 0.05);
-    --bg-active: rgba(255, 255, 255, 0.09);
-    --text: #fafafa;
-    --text-muted: #a3a3a3;
-    --border: rgba(255, 255, 255, 0.1);
-    --accent: #ebebeb;
-    --accent-text: #171717;
-    --brand-text: #ff8fb3;
-    --brand-soft: rgba(255, 102, 153, 0.2);
-    --ok: #26a756;
-    --warn: #e6a550;
-    --warn-bg: #33291a;
-  }
+  color-scheme: light;
 }
 
 /* ロゴの文字専用。英字だけを含む。読み込み前はフォールバックのまま描き、後から差し替えない */
@@ -994,26 +975,6 @@ mark {
   --crepe-font-code: var(--font-mono);
   --crepe-shadow-1: 0 1px 3px 1px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.2);
   --crepe-shadow-2: 0 2px 6px 2px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.2);
-}
-
-@media (prefers-color-scheme: dark) {
-  .milkdown {
-    --crepe-color-surface: #202020;
-    --crepe-color-surface-low: #262626;
-    --crepe-color-on-surface: #e5e5e5;
-    --crepe-color-on-surface-variant: #a3a3a3;
-    --crepe-color-outline: #6f6f6f;
-    --crepe-color-primary: #ebebeb;
-    --crepe-color-secondary: #3a3a3a;
-    --crepe-color-on-secondary: #fafafa;
-    --crepe-color-inverse: #ebebeb;
-    --crepe-color-on-inverse: #171717;
-    --crepe-color-inline-code: #f08a6c;
-    --crepe-color-error: #ff6666;
-    --crepe-color-hover: #262626;
-    --crepe-color-selected: #333333;
-    --crepe-color-inline-area: #2a2a2a;
-  }
 }
 
 .milkdown .ProseMirror {
