@@ -6,7 +6,14 @@ import {
   validateName,
   validatePath,
 } from "../lib/paths";
-import { attempt, navigate, showToast, useApp } from "../state/app";
+import {
+  attempt,
+  closeTabsUnder,
+  moveTabsTo,
+  navigate,
+  showToast,
+  useApp,
+} from "../state/app";
 import type { Workspace } from "../sync/workspace";
 import { type FileRecord, isDeleted, isDirty, isListed } from "../types";
 import {
@@ -160,9 +167,7 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
         }
       }
     });
-    if (currentPath === from || currentPath?.startsWith(`${from}/`)) {
-      navigate({ repo, path: to + currentPath.slice(from.length) }, true);
-    }
+    moveTabsTo(from, to);
   };
 
   const remove = (node: TreeNode) => {
@@ -173,12 +178,7 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
     if (!window.confirm(message)) return;
     void attempt(async () => {
       await workspace.remove(node.path);
-      if (
-        currentPath === node.path ||
-        currentPath?.startsWith(`${node.path}/`)
-      ) {
-        navigate({ repo, path: null }, true);
-      }
+      closeTabsUnder(node.path);
     });
   };
 

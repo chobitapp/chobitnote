@@ -83,3 +83,9 @@ export const RepoIcon = () => (
     <path d="M4 2a1.5 1.5 0 00-1.5 1.5v9" />
   </Icon>
 );
+
+export const CloseIcon = () => (
+  <Icon>
+    <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+  </Icon>
+);

@@ -16,6 +16,7 @@ import {
   type SyncStatus,
   type UserInfo,
 } from "../types";
+import { closeTabs, isUnder, moveTabs, openTab, type Tabs } from "./tabs";
 
 const POLL_INTERVAL_MS = 60_000;
 const MIN_SYNC_INTERVAL_MS = 10_000;
@@ -32,6 +33,8 @@ interface AppState {
   auth: "unknown" | "in" | "out";
   user: UserInfo | null;
   route: Route;
+  /** 開いているタブのpath。表示中のタブはroute.path */
+  tabs: string[];
   localRepos: RepoMeta[];
   workspace: Workspace | null;
   /** リポジトリを開けなかった理由 */
@@ -53,6 +56,7 @@ export const useApp = create<AppState>(() => ({
   auth: "unknown",
   user: null,
   route: { repo: null, path: null },
+  tabs: [],
   localRepos: [],
   workspace: null,
   repoError: null,
@@ -125,8 +129,8 @@ export async function boot(): Promise<void> {
     client = new GitHubClient(new WorkerTokenSource());
   }
 
-  const route = parseRoute(location.pathname);
-  useApp.setState({ demo, route, localRepos: await store.listRepos() });
+  useApp.setState({ demo, localRepos: await store.listRepos() });
+  const route = enterRoute(parseRoute(location.pathname));
 
   window.addEventListener("popstate", () => {
     void applyRoute(parseRoute(location.pathname));
@@ -179,14 +183,83 @@ export function navigate(route: Route, replace = false): void {
   void applyRoute(route);
 }
 
-async function applyRoute(route: Route): Promise<void> {
+async function applyRoute(target: Route): Promise<void> {
   const previous = useApp.getState().route;
-  useApp.setState({ route });
+  const route = enterRoute(target);
   if (route.repo !== previous.repo) {
     await closeRepo();
     if (route.repo) await openRepo(route.repo);
     else useApp.setState({ localRepos: await store.listRepos() });
   }
+}
+
+/** routeに移り、表示するファイルをタブに開く。別のリポジトリに移った時は、そのリポジトリで前回開いていたタブを戻す */
+function enterRoute(target: Route): Route {
+  const previous = useApp.getState();
+  let route = target;
+  let tabs: Tabs;
+  if (route.repo !== previous.route.repo) {
+    tabs = loadTabs(route.repo);
+    if (route.path === null && tabs.active !== null) {
+      route = { ...route, path: tabs.active };
+      history.replaceState(null, "", routeUrl(route));
+    }
+  } else {
+    tabs = { paths: previous.tabs, active: previous.route.path };
+  }
+  tabs = route.path ? openTab(tabs, route.path) : { ...tabs, active: null };
+  useApp.setState({ route, tabs: tabs.paths });
+  saveTabs(route.repo, tabs);
+  return route;
+}
+
+function tabsKey(repo: string): string {
+  return `chobitnote-tabs:${repo}`;
+}
+
+function loadTabs(repo: string | null): Tabs {
+  const empty: Tabs = { paths: [], active: null };
+  if (!repo) return empty;
+  try {
+    const saved = JSON.parse(localStorage.getItem(tabsKey(repo)) ?? "null");
+    if (!Array.isArray(saved?.paths)) return empty;
+    const paths = saved.paths.filter(
+      (path: unknown): path is string => typeof path === "string",
+    );
+    const active = paths.includes(saved.active) ? saved.active : null;
+    return { paths, active };
+  } catch {
+    return empty;
+  }
+}
+
+function saveTabs(repo: string | null, tabs: Tabs): void {
+  if (!repo) return;
+  localStorage.setItem(tabsKey(repo), JSON.stringify(tabs));
+}
+
+function updateTabs(change: (tabs: Tabs) => Tabs): void {
+  const { route, tabs } = useApp.getState();
+  const next = change({ paths: tabs, active: route.path });
+  useApp.setState({ tabs: next.paths });
+  saveTabs(route.repo, next);
+  if (next.active !== route.path) {
+    navigate({ repo: route.repo, path: next.active }, true);
+  }
+}
+
+export function closeTab(path: string): void {
+  updateTabs((tabs) => closeTabs(tabs, (open) => open === path));
+}
+
+/** 削除したファイルか、フォルダの中のファイルのタブを閉じる */
+export function closeTabsUnder(path: string): void {
+  updateTabs((tabs) => closeTabs(tabs, (open) => isUnder(open, path)));
+}
+
+/** 移動・改名したファイルか、フォルダの中のファイルのタブを付け替える */
+export function moveTabsTo(from: string, to: string): void {
+  updateTabs((tabs) => moveTabs(tabs, from, to));
 }
 
 async function closeRepo(): Promise<void> {

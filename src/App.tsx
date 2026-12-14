@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { EditorPane } from "./components/EditorPane";
 import { Home } from "./components/Home";
-import { MenuIcon } from "./components/icons";
 import { Sidebar } from "./components/Sidebar";
+import { TabBar } from "./components/TabBar";
 import { navigate, useApp } from "./state/app";
 
 export function App() {
@@ -89,14 +89,7 @@ function RepoView() {
         onClick={() => setSidebarOpen(false)}
       />
       <main className="main">
-        <button
-          type="button"
-          className="sidebar-toggle icon-button"
-          aria-label="サイドバーを開く"
-          onClick={() => setSidebarOpen(true)}
-        >
-          <MenuIcon />
-        </button>
+        <TabBar onOpenSidebar={() => setSidebarOpen(true)} />
         <EditorPane workspace={workspace} />
       </main>
     </div>

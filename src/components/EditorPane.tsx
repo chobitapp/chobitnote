@@ -7,23 +7,44 @@ import type { Workspace } from "../sync/workspace";
 import { type FileRecord, isDeleted, isDirty } from "../types";
 import { MilkdownEditor } from "./MilkdownEditor";
 
+/** タブごとに文書を開いたままにし、表示中のタブ以外は隠す。切り替えても、編集の取り消し履歴とスクロール位置が残る */
 export function EditorPane({ workspace }: { workspace: Workspace }) {
-  const path = useApp((state) => state.route.path);
-  const file = useApp((state) => (path ? state.files.get(path) : undefined));
-  const revision = useApp((state) => (path ? state.revisions[path] : 0) ?? 0);
+  const active = useApp((state) => state.route.path);
+  const tabs = useApp((state) => state.tabs);
   const cloning = useApp((state) => state.status.phase === "cloning");
 
-  if (!path) {
-    return (
-      <div className="empty">
-        <p>
-          {cloning
-            ? "GitHub からリポジトリを取り込んでいます…"
-            : "左の一覧からファイルを選ぶか、新しいファイルを作成してください。"}
-        </p>
-      </div>
-    );
-  }
+  return (
+    <>
+      {active === null && (
+        <div className="tab-panel">
+          <div className="empty">
+            <p>
+              {cloning
+                ? "GitHub からリポジトリを取り込んでいます…"
+                : "左の一覧からファイルを選ぶか、新しいファイルを作成してください。"}
+            </p>
+          </div>
+        </div>
+      )}
+      {tabs.map((path) => (
+        <div
+          key={path}
+          className="tab-panel"
+          role="tabpanel"
+          hidden={path !== active}
+        >
+          <DocView workspace={workspace} path={path} />
+        </div>
+      ))}
+    </>
+  );
+}
+
+function DocView({ workspace, path }: { workspace: Workspace; path: string }) {
+  const file = useApp((state) => state.files.get(path));
+  const revision = useApp((state) => state.revisions[path] ?? 0);
+  const cloning = useApp((state) => state.status.phase === "cloning");
+
   if (!file) {
     return (
       <div className="empty">
