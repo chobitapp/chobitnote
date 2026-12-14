@@ -2,6 +2,8 @@
 
 GitHubリポジトリをデータストアにする、ブラウザで動くMarkdownエディタ。
 
+<https://chobitnote.nanabit.dev>
+
 会員登録は無く、GitHub Appをリポジトリにインストールすると使える。文書はブラウザのIndexedDBにコピーされ、編集するとGitHubへ自動でコミットされる。
 
 ## 機能
@@ -65,8 +67,8 @@ GitHubのトークン発行はブラウザから直接呼べないので、Cloud
 
 1. <https://github.com/settings/apps/new> を開く
 2. 次の通りに設定して作成する
-   - Homepage URL: 配信先のURL
-   - Callback URL: `https://chobitnote.localhost/api/auth/callback` と、本番の `https://<配信先>/api/auth/callback`
+   - Homepage URL: `https://chobitnote.nanabit.dev`
+   - Callback URL: `https://chobitnote.localhost/api/auth/callback` と、本番の `https://chobitnote.nanabit.dev/api/auth/callback`
    - Expire user authorization tokens: 有効
    - Request user authorization (OAuth) during installation: 有効
    - Webhook: Activeを外す
@@ -80,25 +82,19 @@ GitHubのトークン発行はブラウザから直接呼べないので、Cloud
 
 ## デプロイ
 
-Cloudflare Workersに、静的ファイルとWorkerをまとめて配信する。
-
-```bash
-pnpm wrangler secret put GITHUB_APP_SLUG
-```
-
-```bash
-pnpm wrangler secret put GITHUB_CLIENT_ID
-```
-
-```bash
-pnpm wrangler secret put GITHUB_CLIENT_SECRET
-```
+Cloudflare Workersに、静的ファイルとWorkerをまとめて配信する。CLIはWranglerではなく [cf](https://github.com/cloudflare/cf) を使い、設定は `cloudflare.config.ts` に書く。配信先はnanabitアカウントの `chobitnote.nanabit.dev` だけで、`workers.dev` のURLは無効にしている。文書はドメインごとのIndexedDBに置くので、URLが複数あるとローカルコピーが分かれるため。
 
 ```bash
 pnpm run deploy
 ```
 
-`pnpm deploy` はpnpm自身のコマンドなので、`run` を付ける。
+`pnpm deploy` はpnpm自身のコマンドなので、`run` を付ける。cfの `nanabit` プロファイルで認証する。
+
+GitHub Appの3つの値はWorkerのシークレットに入れる。値を変える時は、`.dev.vars` と同じ形式のファイルを用意して、デプロイと一緒に送る。
+
+```bash
+pnpm typecheck && cf deploy --profile nanabit --secrets-file .dev.vars
+```
 
 ## 仕組み
 
