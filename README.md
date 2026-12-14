@@ -24,9 +24,11 @@ pnpm install
 pnpm dev
 ```
 
+開発サーバーは [portless](https://portless.sh) を通して起動し、<https://chobitnote.localhost> で開く。ポート番号はportlessが割り当てる。初回だけ `pnpm exec portless trust` で、ローカルのCAを信頼に入れる（sudoが要る）。443番を使うプロキシは、`pnpm dev` を起動すると自動で立ち上がる。portlessを通さずに起動する時は `PORTLESS=0 pnpm dev` とする。ただしその時のURLはGitHub AppのCallback URLと合わないので、GitHubとの連携は使えない。
+
 GitHub Appを作る前でも、デモモードで画面を確かめられる。デモモードはGitHubの代わりに、localStorageに保存する擬似リポジトリへコミットする。開発サーバーでだけ有効になる。
 
-<http://localhost:5173/gh/demo/notes?demo>
+<https://chobitnote.localhost/gh/demo/notes?demo>
 
 その他のコマンドは次の通り。
 
@@ -45,7 +47,7 @@ GitHubのトークン発行はブラウザから直接呼べないので、Cloud
 1. <https://github.com/settings/apps/new> を開く
 2. 次の通りに設定して作成する
    - Homepage URL: 配信先のURL
-   - Callback URL: `http://localhost:5173/api/auth/callback` と、本番の `https://<配信先>/api/auth/callback`
+   - Callback URL: `https://chobitnote.localhost/api/auth/callback` と、本番の `https://<配信先>/api/auth/callback`
    - Expire user authorization tokens: 有効
    - Request user authorization (OAuth) during installation: 有効
    - Webhook: Activeを外す

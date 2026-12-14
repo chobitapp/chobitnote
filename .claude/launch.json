@@ -4,8 +4,10 @@
     {
       "name": "chobitnote",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev", "--port", "5173", "--strictPort"],
-      "port": 5173
+      "runtimeArgs": ["dev"],
+      "env": { "PORTLESS_APP_PORT": "4791" },
+      "port": 4791,
+      "autoPort": false
     }
   ]
 }
