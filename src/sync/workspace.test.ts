@@ -144,3 +144,25 @@ test("ファイル一覧が打ち切られたリポジトリでは、一覧に�
   expect(remote.read("b.md")).toBe("theirs\n");
   expect(remote.log.length).toBe(commitsBefore);
 });
+
+test("フォルダの中のpathでファイルを作ると、そのフォルダごとコミットする", async () => {
+  const { remote, workspace } = await setup({ "a.md": "a\n" });
+
+  await workspace.createFile("xxx/bbb.md", "new\n");
+  await workspace.flush();
+
+  expect(remote.read("xxx/bbb.md")).toBe("new\n");
+});
+
+test("既存のファイルと同じ名前のフォルダの中には、ファイルを作れない", async () => {
+  const { remote, workspace } = await setup({ "a.md": "a\n" });
+  const commitsBefore = remote.log.length;
+
+  await expect(workspace.createFile("a.md/b.md", "new\n")).rejects.toThrow(
+    "a.md は既にファイルとして存在します",
+  );
+  await workspace.flush();
+
+  expect(workspace.files.has("a.md/b.md")).toBe(false);
+  expect(remote.log.length).toBe(commitsBefore);
+});

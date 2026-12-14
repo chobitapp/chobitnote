@@ -84,3 +84,17 @@ export function validateName(name: string): string | null {
   if (/[\u0000-\u001f\u007f]/.test(name)) return "名前に制御文字は使えません";
   return null;
 }
+
+/** "notes/2026/a.md" のように / で区切ったpathとして使えない時に、理由を返す */
+export function validatePath(path: string): string | null {
+  if (path.trim() === "") return "名前を入力してください";
+  const segments = path.split("/");
+  if (segments.some((segment) => segment === "")) {
+    return "/ の前後には名前を入れてください";
+  }
+  for (const segment of segments) {
+    const error = validateName(segment);
+    if (error) return error;
+  }
+  return null;
+}

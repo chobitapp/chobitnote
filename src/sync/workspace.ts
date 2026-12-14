@@ -4,7 +4,7 @@ import {
   UnauthenticatedError,
 } from "../github/client";
 import { bytesToBase64, gitBlobSha } from "../lib/gitSha";
-import { isTextPath } from "../lib/paths";
+import { dirname, isTextPath } from "../lib/paths";
 import type { LocalStore } from "../store/db";
 import {
   type FileRecord,
@@ -539,6 +539,13 @@ export class Workspace {
     for (const file of this.fileMap.values()) {
       if (!isDeleted(file) && file.path.startsWith(prefix)) {
         throw new Error(`${path} は既にフォルダとして存在します`);
+      }
+    }
+    // gitのtreeは、同じpathにファイルとフォルダを並べられない
+    for (let dir = dirname(path); dir !== ""; dir = dirname(dir)) {
+      const file = this.fileMap.get(dir);
+      if (file && !isDeleted(file)) {
+        throw new Error(`${dir} は既にファイルとして存在します`);
       }
     }
   }

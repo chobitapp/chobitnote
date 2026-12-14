@@ -1,5 +1,11 @@
 import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
-import { basename, dirname, joinPath, validateName } from "../lib/paths";
+import {
+  basename,
+  dirname,
+  joinPath,
+  validateName,
+  validatePath,
+} from "../lib/paths";
 import { attempt, navigate, showToast, useApp } from "../state/app";
 import type { Workspace } from "../sync/workspace";
 import { type FileRecord, isDeleted, isDirty, isListed } from "../types";
@@ -116,7 +122,9 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
     if (!current) return;
     const name = value.trim();
     if (name === "") return;
-    const error = validateName(name);
+    // 作成では "xxx/bbb.md" のように入力すると、途中のフォルダも作る。改名は同じフォルダの中に限る
+    const error =
+      current.mode === "rename" ? validateName(name) : validatePath(name);
     if (error) {
       showToast(error);
       return;
@@ -125,14 +133,18 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
       if (current.mode === "rename") {
         await moveTo(current.path, joinPath(dirname(current.path), name));
       } else if (current.mode === "new-file") {
-        const fileName = name.includes(".") ? name : `${name}.md`;
+        const fileName = basename(name).includes(".") ? name : `${name}.md`;
         const path = joinPath(current.parent, fileName);
         await workspace.createFile(path);
         open(path);
       } else {
         const path = joinPath(current.parent, name);
         await workspace.createFile(joinPath(path, KEEP_FILE));
-        update((draft) => draft.add(path));
+        update((draft) => {
+          for (let dir = path; dir !== current.parent; dir = dirname(dir)) {
+            draft.add(dir);
+          }
+        });
       }
     });
   };
