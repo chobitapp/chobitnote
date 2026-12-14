@@ -1,28 +1,60 @@
-import { useState } from "react";
+import { useEffect } from "react";
+import { flushSync } from "react-dom";
 import { BrandLogo } from "./components/BrandLogo";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { EditorPane } from "./components/EditorPane";
 import { Home } from "./components/Home";
-import { Sidebar } from "./components/Sidebar";
+import { CloseIcon } from "./components/icons";
+import { SEARCH_INPUT_ID, Sidebar } from "./components/Sidebar";
 import { TabBar } from "./components/TabBar";
-import { navigate, useApp } from "./state/app";
+import { basename } from "./lib/paths";
+import { dismissToast, navigate, useApp } from "./state/app";
+import {
+  revealSidebar,
+  toggleSidebar,
+  useNarrow,
+  useSidebarShown,
+  useUi,
+} from "./state/ui";
+
+const MAIN_ID = "main";
 
 export function App() {
   const booting = useApp((state) => state.booting);
   const repo = useApp((state) => state.route.repo);
+  const path = useApp((state) => state.route.path);
   const toast = useApp((state) => state.toast);
+
+  // ブラウザのタブや履歴で、どの文書かを見分けられるようにする
+  useEffect(() => {
+    document.title = [path && basename(path), repo, "chobitnote"]
+      .filter(Boolean)
+      .join(" - ");
+  }, [repo, path]);
 
   return (
     <>
       {booting ? (
-        <div className="splash">読み込み中…</div>
+        <div className="splash" role="status">
+          読み込み中…
+        </div>
       ) : repo ? (
         <RepoView />
       ) : (
         <Home />
       )}
+      <ConfirmDialog />
       {toast && (
         <div className="toast" role="alert">
-          {toast}
+          <span>{toast}</span>
+          <button
+            type="button"
+            className="toast-close icon-button"
+            aria-label="通知を閉じる"
+            onClick={dismissToast}
+          >
+            <CloseIcon />
+          </button>
         </div>
       )}
     </>
@@ -35,13 +67,29 @@ function RepoView() {
   const repoError = useApp((state) => state.repoError);
   const auth = useApp((state) => state.auth);
   const status = useApp((state) => state.status);
-  const path = useApp((state) => state.route.path);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [seenPath, setSeenPath] = useState(path);
-  if (seenPath !== path) {
-    setSeenPath(path);
-    setSidebarOpen(false);
-  }
+  const narrow = useNarrow();
+  const sidebarShown = useSidebarShown();
+  const drawerOpen = narrow && sidebarShown;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (event.key === "k") {
+        event.preventDefault();
+        // 隠れていたサイドバーを操作できる状態にしてから、検索欄へ移る
+        flushSync(revealSidebar);
+        const input = document.getElementById(SEARCH_INPUT_ID);
+        if (!(input instanceof HTMLInputElement)) return;
+        input.focus();
+        input.select();
+      } else if (event.key === "\\") {
+        event.preventDefault();
+        toggleSidebar();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // 取り込み済みのコピーがある時は、未コミットの変更を読めるよう画面は開いたままにする
   const tooLarge =
@@ -50,12 +98,13 @@ function RepoView() {
       : null;
 
   if (!workspace || tooLarge) {
+    const opening = !blocked && !tooLarge && !repoError;
     return (
-      <div className="notice">
+      <main className="notice">
         <h1>
           <BrandLogo size="large" />
         </h1>
-        <p>
+        <p role={opening ? "status" : "alert"}>
           {blocked
             ? "このリポジトリは別のタブで開いています。編集内容の食い違いを防ぐ為、同時に開けるのは1つのタブだけです。"
             : (tooLarge ?? repoError ?? "リポジトリを開いています…")}
@@ -78,21 +127,39 @@ function RepoView() {
             リポジトリ一覧へ
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className={`layout ${sidebarOpen ? "is-sidebar-open" : ""}`}>
-      <Sidebar workspace={workspace} />
+    <div
+      className={[
+        "layout",
+        drawerOpen ? "is-drawer-open" : "",
+        !narrow && !sidebarShown ? "is-sidebar-hidden" : "",
+      ].join(" ")}
+    >
+      <a
+        className="skip-link"
+        href={`#${MAIN_ID}`}
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById(MAIN_ID)?.focus();
+        }}
+      >
+        本文へ移動
+      </a>
+      <Sidebar workspace={workspace} shown={sidebarShown} modal={drawerOpen} />
       <button
         type="button"
         className="sidebar-backdrop"
+        tabIndex={-1}
         aria-label="サイドバーを閉じる"
-        onClick={() => setSidebarOpen(false)}
+        onClick={() => useUi.setState({ drawerOpen: false })}
       />
-      <main className="main">
-        <TabBar onOpenSidebar={() => setSidebarOpen(true)} />
+      {/* 引き出しを開いている間は、背後の本文を操作させない */}
+      <main className="main" id={MAIN_ID} tabIndex={-1} inert={drawerOpen}>
+        <TabBar />
         <EditorPane workspace={workspace} />
       </main>
     </div>

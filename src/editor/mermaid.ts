@@ -24,6 +24,10 @@ export async function renderMermaid(code: string): Promise<HTMLElement> {
     container.className = "mermaid-figure";
     container.innerHTML = svg;
     container.title = "クリックで拡大";
+    // エディタは要素をHTML文字列にして挿入し直すので、キー操作のlistenerはエディタの側で付ける
+    container.tabIndex = 0;
+    container.setAttribute("role", "button");
+    container.setAttribute("aria-label", "図を拡大して表示");
   } catch (error) {
     //描画に失敗すると、mermaidは作業用の要素をbodyに残す
     document.getElementById(`d${id}`)?.remove();
@@ -35,10 +39,17 @@ export async function renderMermaid(code: string): Promise<HTMLElement> {
   return container;
 }
 
-export function openMermaidLightbox(svg: string): void {
+/** 図を画面いっぱいに拡大して見せる。閉じると、フォーカスは元の図に戻る */
+export function openMermaidLightbox(figure: Element): void {
   const dialog = document.createElement("dialog");
   dialog.className = "mermaid-lightbox";
-  dialog.innerHTML = svg;
+  dialog.setAttribute("aria-label", "図の拡大表示");
+  dialog.innerHTML = figure.innerHTML;
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "mermaid-lightbox-close";
+  close.textContent = "閉じる";
+  dialog.prepend(close);
   dialog.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);

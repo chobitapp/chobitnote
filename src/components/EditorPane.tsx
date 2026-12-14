@@ -2,10 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { blobUrl, resolveImageUrl, saveUploadedImage } from "../editor/images";
 import { joinFrontmatter, splitFrontmatter } from "../lib/frontmatter";
 import { isImagePath, isMarkdownPath } from "../lib/paths";
-import { attempt, github, useApp } from "../state/app";
+import { attempt, github, showToast, useApp } from "../state/app";
+import { removeEntry } from "../state/fileOps";
+import { requestNewFile, useUi } from "../state/ui";
 import type { Workspace } from "../sync/workspace";
 import { type FileRecord, isDeleted, isDirty } from "../types";
+import { MoreIcon } from "./icons";
+import { Menu, type MenuState, menuBelow } from "./Menu";
 import { MilkdownEditor } from "./MilkdownEditor";
+import { panelId, tabId } from "./TabBar";
 
 /** タブごとに文書を開いたままにし、表示中のタブ以外は隠す。切り替えても、編集の取り消し履歴とスクロール位置が残る */
 export function EditorPane({ workspace }: { workspace: Workspace }) {
@@ -17,13 +22,26 @@ export function EditorPane({ workspace }: { workspace: Workspace }) {
     <>
       {active === null && (
         <div className="tab-panel">
-          <div className="empty">
-            <p>
-              {cloning
-                ? "GitHub からリポジトリを取り込んでいます…"
-                : "左の一覧からファイルを選ぶか、新しいファイルを作成してください。"}
-            </p>
-          </div>
+          {cloning ? (
+            <div className="empty" role="status">
+              <p>GitHub からリポジトリを取り込んでいます…</p>
+            </div>
+          ) : (
+            <div className="empty">
+              <p>
+                ファイル一覧からファイルを選ぶか、新しいファイルを作成してください。
+              </p>
+              <p>
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={requestNewFile}
+                >
+                  新しいファイルを作成
+                </button>
+              </p>
+            </div>
+          )}
         </div>
       )}
       {tabs.map((path) => (
@@ -31,6 +49,8 @@ export function EditorPane({ workspace }: { workspace: Workspace }) {
           key={path}
           className="tab-panel"
           role="tabpanel"
+          id={panelId(path)}
+          aria-labelledby={tabId(path)}
           hidden={path !== active}
         >
           <DocView workspace={workspace} path={path} />
@@ -59,8 +79,8 @@ function DocView({ workspace, path }: { workspace: Workspace; path: string }) {
 
   return (
     <div className="doc">
-      <header className="doc-header">
-        <div className="doc-path">
+      <div className="doc-header">
+        <div className="doc-path" title={path}>
           {path.split("/").map((segment, index, all) => (
             <span
               key={all.slice(0, index + 1).join("/")}
@@ -72,7 +92,8 @@ function DocView({ workspace, path }: { workspace: Workspace; path: string }) {
           ))}
         </div>
         <FileState file={file} />
-      </header>
+        <DocMenu workspace={workspace} file={file} />
+      </div>
       {file.conflict && <ConflictBanner workspace={workspace} file={file} />}
       <div className="doc-body">
         <FileBody
@@ -82,6 +103,82 @@ function DocView({ workspace, path }: { workspace: Workspace; path: string }) {
         />
       </div>
     </div>
+  );
+}
+
+/** 開いているファイルへの操作。ファイル一覧を出していない時にも届くよう、文書の側にも置く */
+function DocMenu({
+  workspace,
+  file,
+}: {
+  workspace: Workspace;
+  file: FileRecord;
+}) {
+  const demo = useApp((state) => state.demo);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const { fullName, branch } = workspace.meta;
+  const path = file.path;
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+
+  const items = [
+    {
+      label: "パスをコピー",
+      onSelect: () =>
+        void attempt(async () => {
+          await navigator.clipboard.writeText(path);
+          showToast("パスをコピーしました");
+        }),
+    },
+    // 一度もコミットしていないファイルは、GitHub にまだ無い
+    ...(file.remoteSha !== null && !demo
+      ? [
+          {
+            label: "GitHub で開く",
+            onSelect: () => {
+              window.open(
+                `https://github.com/${fullName}/blob/${branch}/${encoded}`,
+                "_blank",
+                "noopener",
+              );
+            },
+          },
+        ]
+      : []),
+    ...(isDeleted(file)
+      ? []
+      : [
+          {
+            label: "削除",
+            danger: true,
+            onSelect: () =>
+              void attempt(async () => {
+                await removeEntry(workspace, path, false);
+              }),
+          },
+        ]),
+  ];
+
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-button"
+        title="ファイルの操作"
+        aria-label="ファイルの操作"
+        aria-haspopup="menu"
+        aria-expanded={menu !== null}
+        onClick={(event) => setMenu(menuBelow(event.currentTarget, items))}
+      >
+        <MoreIcon />
+      </button>
+      {menu && (
+        <Menu
+          menu={menu}
+          label="ファイルの操作"
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -116,14 +213,24 @@ function FileBody({
   return (
     <textarea
       className="plain-editor"
+      aria-label={`${file.path} の内容`}
       defaultValue={file.text}
       spellCheck={false}
+      // biome-ignore lint/a11y/noAutofocus: 作成した直後のファイルで、そのまま書き始められるようにする
+      autoFocus={takeEditorFocus(file.path)}
       onChange={(event) => {
         const text = event.target.value;
         void attempt(() => workspace.writeText(file.path, text));
       }}
     />
   );
+}
+
+/** 作成した直後のファイルなら、本文へフォーカスを移す指示を1度だけ受け取る */
+function takeEditorFocus(path: string): boolean {
+  if (useUi.getState().focusEditorPath !== path) return false;
+  useUi.setState({ focusEditorPath: null });
+  return true;
 }
 
 function MarkdownDoc({
@@ -137,6 +244,8 @@ function MarkdownDoc({
 }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: このcomponentは文書ごとに作り直す。initialは最初の1回だけ読む
   const split = useMemo(() => splitFrontmatter(initial), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 開いた時に1度だけ受け取る
+  const autoFocus = useMemo(() => takeEditorFocus(path), []);
   const frontmatter = useRef(split.frontmatter);
   const body = useRef(split.body);
   const save = () =>
@@ -153,6 +262,7 @@ function MarkdownDoc({
         <details className="frontmatter">
           <summary>Front matter</summary>
           <textarea
+            aria-label="Front matter"
             defaultValue={split.frontmatter}
             spellCheck={false}
             rows={split.frontmatter.split("\n").length}
@@ -165,6 +275,8 @@ function MarkdownDoc({
       )}
       <MilkdownEditor
         markdown={split.body}
+        label={`${path} の本文`}
+        autoFocus={autoFocus}
         onChange={(markdown) => {
           body.current = markdown;
           void save();
@@ -202,7 +314,11 @@ function BinaryView({
   if (isImage) {
     return (
       <div className="image-view">
-        {imageUrl ? <img src={imageUrl} alt={file.path} /> : <p>読み込み中…</p>}
+        {imageUrl ? (
+          <img src={imageUrl} alt={file.path} />
+        ) : (
+          <p role="status">読み込み中…</p>
+        )}
       </div>
     );
   }
@@ -238,7 +354,7 @@ function ConflictBanner({
     attempt(() => workspace.resolveConflict(file.path, keep));
 
   return (
-    <div className="conflict" role="alert">
+    <section className="conflict" aria-label="競合の解決">
       <p>
         {deletedLocally
           ? "このファイルを削除しましたが、GitHub 上では別の変更が入っています。"
@@ -259,9 +375,10 @@ function ConflictBanner({
       {conflict.remoteText !== null && (
         <details>
           <summary>GitHub の内容を見る</summary>
-          <pre>{conflict.remoteText}</pre>
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: 長い内容をキーボードでスクロールできるようにする */}
+          <pre tabIndex={0}>{conflict.remoteText}</pre>
         </details>
       )}
-    </div>
+    </section>
   );
 }

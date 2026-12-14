@@ -8,6 +8,7 @@ import {
   navigate,
   useApp,
 } from "../state/app";
+import { confirmAction } from "../state/ui";
 import type { RepoSummary } from "../types";
 import { BrandLogo } from "./BrandLogo";
 
@@ -18,7 +19,7 @@ export function Home() {
   const authError = new URLSearchParams(location.search).has("auth_error");
 
   return (
-    <div className="home">
+    <main className="home">
       <header className="home-header">
         <h1>
           <BrandLogo size="large" />
@@ -83,7 +84,7 @@ export function Home() {
           </button>
         </footer>
       )}
-    </div>
+    </main>
   );
 }
 
@@ -113,7 +114,9 @@ function RemoteRepos({ localNames }: { localNames: string[] }) {
   if (error) {
     return (
       <section className="home-card">
-        <p className="home-error">{error}</p>
+        <p className="home-error" role="alert">
+          {error}
+        </p>
         {localNames.length > 0 && (
           <ul className="repo-list">
             {localNames.map((name) => (
@@ -136,7 +139,7 @@ function RemoteRepos({ localNames }: { localNames: string[] }) {
   if (!repos) {
     return (
       <section className="home-card">
-        <p>リポジトリ一覧を読み込み中…</p>
+        <p role="status">リポジトリ一覧を読み込み中…</p>
       </section>
     );
   }
@@ -184,15 +187,17 @@ function RemoteRepos({ localNames }: { localNames: string[] }) {
                   type="button"
                   className="link-button repo-forget"
                   title="このブラウザに保存したコピーを消す。GitHub 上のリポジトリは消えない"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `${repo.fullName} のコピーをこのブラウザから消しますか？ 未コミットの変更があれば失われます。GitHub 上のリポジトリは消えません。`,
-                      )
-                    ) {
-                      void attempt(() => forgetRepo(repo.fullName));
-                    }
-                  }}
+                  aria-label={`${repo.fullName} のコピーを消す`}
+                  onClick={() =>
+                    void attempt(async () => {
+                      const confirmed = await confirmAction({
+                        title: "ブラウザのコピーを消しますか？",
+                        message: `${repo.fullName} のコピーをこのブラウザから消します。未コミットの変更があれば失われます。GitHub 上のリポジトリは消えません。`,
+                        confirmLabel: "コピーを消す",
+                      });
+                      if (confirmed) await forgetRepo(repo.fullName);
+                    })
+                  }
                 >
                   コピーを消す
                 </button>

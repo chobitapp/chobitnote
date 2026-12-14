@@ -106,7 +106,13 @@ function safeDecode(value: string): string {
 export function showToast(message: string): void {
   clearTimeout(toastTimer);
   useApp.setState({ toast: message });
-  toastTimer = setTimeout(() => useApp.setState({ toast: null }), 5000);
+  // 読み終える前に消えないよう長めに出す。閉じるボタンでも消せる
+  toastTimer = setTimeout(dismissToast, 8000);
+}
+
+export function dismissToast(): void {
+  clearTimeout(toastTimer);
+  useApp.setState({ toast: null });
 }
 
 /** ユーザー操作から呼ぶ処理を包み、失敗を画面に出す */

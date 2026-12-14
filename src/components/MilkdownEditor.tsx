@@ -1,11 +1,19 @@
 import { Crepe } from "@milkdown/crepe";
-import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
+import {
+  editorViewCtx,
+  editorViewOptionsCtx,
+  remarkStringifyOptionsCtx,
+} from "@milkdown/kit/core";
 import { useEffect, useRef } from "react";
 import { openMermaidLightbox, renderMermaid } from "../editor/mermaid";
 import "@milkdown/crepe/theme/common/style.css";
 
 interface Props {
   markdown: string;
+  /** 読み上げで、どの文書の本文かを伝える名前 */
+  label: string;
+  /** 開いた直後に本文へフォーカスを移す */
+  autoFocus?: boolean;
   onChange: (markdown: string) => void;
   resolveImage: (url: string) => Promise<string>;
   uploadImage: (file: File) => Promise<string>;
@@ -24,7 +32,16 @@ export function MilkdownEditor(props: Props) {
     //エディタは図の要素をHTML文字列にして挿入し直すので、要素に付けたlistenerは残らない
     host.addEventListener("click", (event) => {
       const figure = (event.target as Element).closest(".mermaid-figure");
-      if (figure) openMermaidLightbox(figure.innerHTML);
+      if (figure) openMermaidLightbox(figure);
+    });
+    // 図はボタンとしてフォーカスできる。キーボードでも拡大できるようにする
+    host.addEventListener("keydown", (event) => {
+      const target = event.target as Element;
+      if (!target.matches(".mermaid-figure")) return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      openMermaidLightbox(target);
     });
 
     const original = propsRef.current.markdown;
@@ -51,6 +68,7 @@ export function MilkdownEditor(props: Props) {
         [Crepe.Feature.CodeMirror]: {
           previewOnlyByDefault: true,
           previewLabel: "",
+          previewLoading: "図を描画中…",
           previewToggleText: (previewOnly) =>
             previewOnly ? "編集" : "コードを隠す",
           searchPlaceholder: "言語を検索",
@@ -65,6 +83,44 @@ export function MilkdownEditor(props: Props) {
               .then(applyPreview);
             return undefined;
           },
+        },
+        [Crepe.Feature.BlockEdit]: {
+          textGroup: {
+            label: "テキスト",
+            text: { label: "本文" },
+            h1: { label: "見出し 1" },
+            h2: { label: "見出し 2" },
+            h3: { label: "見出し 3" },
+            h4: { label: "見出し 4" },
+            h5: { label: "見出し 5" },
+            h6: { label: "見出し 6" },
+            quote: { label: "引用" },
+            divider: { label: "区切り線" },
+          },
+          listGroup: {
+            label: "リスト",
+            bulletList: { label: "箇条書き" },
+            orderedList: { label: "番号付きリスト" },
+            taskList: { label: "チェックリスト" },
+          },
+          advancedGroup: {
+            label: "その他",
+            image: { label: "画像" },
+            codeBlock: { label: "コード" },
+            table: { label: "表" },
+            math: { label: "数式" },
+          },
+        },
+        [Crepe.Feature.Toolbar]: {
+          boldLabel: "太字",
+          italicLabel: "斜体",
+          strikethroughLabel: "取り消し線",
+          codeLabel: "コード",
+          latexLabel: "数式",
+          linkLabel: "リンク",
+        },
+        [Crepe.Feature.LinkTooltip]: {
+          inputPlaceholder: "リンク先の URL を貼り付け",
         },
         [Crepe.Feature.ImageBlock]: {
           proxyDomURL: (url) => propsRef.current.resolveImage(url),
@@ -86,12 +142,22 @@ export function MilkdownEditor(props: Props) {
         ...options,
         bullet: bullet as "-" | "*" | "+",
       }));
+      ctx.update(editorViewOptionsCtx, (options) => ({
+        ...options,
+        attributes: {
+          "aria-label": propsRef.current.label,
+          "aria-multiline": "true",
+        },
+      }));
     });
     crepe.on((listener) => {
       listener.markdownUpdated((_ctx, markdown) => emit(markdown));
     });
     const ready = crepe.create().then(() => {
       baseline = crepe.getMarkdown();
+      if (propsRef.current.autoFocus) {
+        crepe.editor.action((ctx) => ctx.get(editorViewCtx).focus());
+      }
     });
 
     return () => {
