@@ -139,7 +139,14 @@ function RemoteRepos({ localNames }: { localNames: string[] }) {
   if (!repos) {
     return (
       <section className="home-card">
-        <p role="status">リポジトリ一覧を読み込み中…</p>
+        <p className="visually-hidden" role="status">
+          リポジトリ一覧を読み込み中…
+        </p>
+        <div className="skeleton" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
       </section>
     );
   }

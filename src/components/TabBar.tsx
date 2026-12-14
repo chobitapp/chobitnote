@@ -139,6 +139,10 @@ export function TabBar() {
                   {state && (
                     <span className="visually-hidden">（{state}）</span>
                   )}
+                </button>
+                {/* キーボードではタブの上で Delete を押して閉じられる。Tabキーの順路には、表示中のタブの分だけ入れる */}
+                {/* 未コミットの印は閉じるボタンと同じ場所に出し、ポインタを乗せた時だけ閉じるボタンに替える */}
+                <span className={`tab-end ${state ? "has-mark" : ""}`}>
                   {file?.conflict ? (
                     <span
                       className="tree-mark tree-mark-warn"
@@ -158,18 +162,17 @@ export function TabBar() {
                       </span>
                     )
                   )}
-                </button>
-                {/* キーボードではタブの上で Delete を押して閉じられる。Tabキーの順路には、表示中のタブの分だけ入れる */}
-                <button
-                  type="button"
-                  className="tab-close icon-button"
-                  tabIndex={isActive ? 0 : -1}
-                  title="閉じる"
-                  aria-label={`${name} を閉じる`}
-                  onClick={(event) => close(path, event.detail === 0)}
-                >
-                  <CloseIcon />
-                </button>
+                  <button
+                    type="button"
+                    className="tab-close icon-button"
+                    tabIndex={isActive ? 0 : -1}
+                    title="閉じる"
+                    aria-label={`${name} を閉じる`}
+                    onClick={(event) => close(path, event.detail === 0)}
+                  >
+                    <CloseIcon />
+                  </button>
+                </span>
               </div>
             );
           })}

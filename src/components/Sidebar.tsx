@@ -306,7 +306,8 @@ function SyncFooter() {
         </button>
       )}
       <div className="sync-line">
-        <span className={`sync-dot sync-dot-${tone}`} />
+        {/* keyを変えて作り直し、状態が変わった事を小さな動きで知らせる */}
+        <span key={tone} className={`sync-dot sync-dot-${tone}`} />
         <span className="sync-text" title={text} aria-hidden="true">
           {text}
         </span>

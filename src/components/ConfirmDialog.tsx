@@ -5,13 +5,15 @@ import { answerConfirm, useUi } from "../state/ui";
 export function ConfirmDialog() {
   const request = useUi((state) => state.confirm);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const open = request !== null;
 
+  // 閉じる時は動きを付けず、すぐに閉じる。モーダルが残っている間は背後の要素へフォーカスを移せず、操作の続きが遅れる
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!request || !dialog) return;
+    if (!open || !dialog) return;
     dialog.showModal();
     return () => dialog.close();
-  }, [request]);
+  }, [open]);
 
   if (!request) return null;
   return (

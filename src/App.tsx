@@ -8,6 +8,7 @@ import { CloseIcon } from "./components/icons";
 import { SEARCH_INPUT_ID, Sidebar } from "./components/Sidebar";
 import { TabBar } from "./components/TabBar";
 import { basename } from "./lib/paths";
+import { usePresence } from "./lib/usePresence";
 import { dismissToast, navigate, useApp } from "./state/app";
 import {
   revealSidebar,
@@ -23,7 +24,10 @@ export function App() {
   const booting = useApp((state) => state.booting);
   const repo = useApp((state) => state.route.repo);
   const path = useApp((state) => state.route.path);
-  const toast = useApp((state) => state.toast);
+  const toast = usePresence(
+    useApp((state) => state.toast),
+    160,
+  );
 
   // ブラウザのタブや履歴で、どの文書かを見分けられるようにする
   useEffect(() => {
@@ -44,9 +48,12 @@ export function App() {
         <Home />
       )}
       <ConfirmDialog />
-      {toast && (
-        <div className="toast" role="alert">
-          <span>{toast}</span>
+      {toast.shown && (
+        <div
+          className={`toast ${toast.leaving ? "is-leaving" : ""}`}
+          role="alert"
+        >
+          <span>{toast.shown}</span>
           <button
             type="button"
             className="toast-close icon-button"

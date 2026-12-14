@@ -31,6 +31,17 @@
     Meiryo, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-logo: "Jersey 15", ui-monospace, monospace;
+  --sidebar-width: 300px;
+  --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.04), 0 8px 28px rgb(0 0 0 / 0.14);
+  /*
+   * 動きの決まり。chobittask と同じ、速く出て静かに止まる曲線を使う。
+   * 色の変化は fast、現れる部品は base、画面の広い範囲が動く時は slow。
+   * 消える動きは現れる動きより短くし、次の操作を待たせない。
+   */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 0.1s;
+  --base: 0.16s;
+  --slow: 0.26s;
   color-scheme: light;
 }
 
@@ -129,6 +140,16 @@ button {
   cursor: pointer;
 }
 
+::selection {
+  background: var(--brand-soft);
+}
+
+/* スクロールバーは細く薄くし、内容より目立たせない */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(0 0 0 / 0.18) transparent;
+}
+
 a {
   color: var(--accent);
 }
@@ -158,6 +179,17 @@ main:focus,
   padding: 24px;
 }
 
+/* すぐ終わる読み込みで文字がちらつかないよう、少し待ってから出す */
+.splash {
+  animation: fade-in var(--slow) ease 0.3s both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* 行の端に1〜2文字だけ残る折り返しを避ける */
 .empty p {
   text-wrap: balance;
@@ -166,8 +198,8 @@ main:focus,
 .badge {
   flex: none;
   font-size: 0.8125rem;
-  line-height: 1;
-  padding: 4px 7px;
+  line-height: 22px;
+  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid var(--border);
   color: var(--text);
@@ -200,6 +232,22 @@ main:focus,
   color: var(--accent-text);
   font-weight: 600;
   text-decoration: none;
+  transition:
+    background-color var(--fast) ease,
+    transform var(--fast) ease;
+}
+
+.button-primary:hover {
+  background: #404040;
+}
+
+/* 押した手応えを、わずかに縮めて返す */
+.button-primary:active,
+.icon-button:active,
+.confirm-actions button:active,
+.notice-actions button:active,
+.conflict-actions button:active {
+  transform: scale(0.96);
 }
 
 .icon-button {
@@ -208,15 +256,26 @@ main:focus,
   place-items: center;
   width: 24px;
   height: 24px;
+  /* buttonの既定の余白が残ると、中のアイコンが右へずれる */
+  padding: 0;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   background: none;
   color: var(--text-muted);
+  transition:
+    background-color var(--fast) ease,
+    color var(--fast) ease,
+    opacity var(--fast) ease,
+    transform var(--fast) ease;
 }
 
 .icon-button:hover {
   background: var(--bg-hover);
   color: var(--text);
+}
+
+.icon-button:active {
+  background: var(--bg-active);
 }
 
 .toast {
@@ -235,6 +294,25 @@ main:focus,
   color: var(--bg);
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
   z-index: 100;
+  animation: toast-in var(--slow) var(--ease);
+}
+
+.toast.is-leaving {
+  animation: toast-out var(--base) ease forwards;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
 }
 
 .toast-close {
@@ -263,7 +341,17 @@ main:focus,
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
+  box-shadow: var(--shadow-pop);
+  /* 押したボタンのある左上から広がるように出す */
+  transform-origin: top left;
+  animation: pop-in var(--base) var(--ease);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 .menu-item {
@@ -272,11 +360,12 @@ main:focus,
   justify-content: space-between;
   gap: 20px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border: none;
   border-radius: 6px;
   background: none;
   font-size: 0.9375rem;
+  line-height: 20px;
   text-align: left;
 }
 
@@ -286,8 +375,17 @@ main:focus,
   outline: none;
 }
 
+.menu-item:active {
+  background: var(--bg-active);
+}
+
 .menu-item.is-danger {
   color: var(--danger);
+}
+
+.menu-item.is-danger:hover,
+.menu-item.is-danger:focus-visible {
+  background: rgb(198 40 40 / 0.08);
 }
 
 .menu-shortcut {
@@ -306,10 +404,19 @@ main:focus,
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 12px 48px rgb(0 0 0 / 0.2);
+  animation: dialog-in var(--slow) var(--ease);
 }
 
 .confirm::backdrop {
   background: rgb(0 0 0 / 0.3);
+  animation: fade-in var(--base) ease;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
 }
 
 .confirm h2 {
@@ -329,11 +436,16 @@ main:focus,
 }
 
 .confirm-actions button {
+  min-width: 88px;
   padding: 7px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
   font-weight: 600;
+  line-height: 20px;
+  transition:
+    background-color var(--fast) ease,
+    transform var(--fast) ease;
 }
 
 .confirm-actions button:hover {
@@ -440,10 +552,57 @@ main:focus,
   border-radius: var(--radius-sm);
   background: none;
   text-align: left;
+  transition: background-color var(--fast) ease;
 }
 
 .repo-item:hover {
   background: var(--bg-hover);
+}
+
+.repo-item:active {
+  background: var(--bg-active);
+}
+
+/* 読み込み中に出す、行の形をした影 */
+.skeleton {
+  display: grid;
+  gap: 14px;
+  padding: 6px 8px;
+}
+
+.skeleton span {
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.06) 25%,
+    rgb(0 0 0 / 0.11) 37%,
+    rgb(0 0 0 / 0.06) 63%
+  );
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+.skeleton span:nth-child(1) {
+  width: 46%;
+}
+
+.skeleton span:nth-child(2) {
+  width: 62%;
+}
+
+.skeleton span:nth-child(3) {
+  width: 38%;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+
+  to {
+    background-position: 0 50%;
+  }
 }
 
 .repo-item-name {
@@ -476,6 +635,9 @@ main:focus,
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
+  transition:
+    background-color var(--fast) ease,
+    transform var(--fast) ease;
 }
 
 .notice-actions button:hover,
@@ -488,15 +650,29 @@ main:focus,
 .layout {
   height: 100%;
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  overflow: clip;
+  transition: grid-template-columns var(--slow) var(--ease);
 }
 
+/* 幅は固定し、畳む時は列だけを縮める。中身を折り返さずに、左へ滑って隠れる */
 .sidebar {
+  width: var(--sidebar-width);
+  justify-self: end;
   display: flex;
   flex-direction: column;
   min-height: 0;
   background: var(--bg-side);
   border-right: 1px solid var(--border);
+}
+
+.layout.is-sidebar-hidden {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.is-sidebar-hidden .sidebar {
+  visibility: hidden;
+  transition: visibility 0s var(--slow);
 }
 
 .main {
@@ -512,6 +688,8 @@ main:focus,
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* 切り替わった事が分かる程度に、短く浮かび上がらせる */
+  animation: fade-in var(--base) ease;
 }
 
 .tab-panel[hidden] {
@@ -521,48 +699,93 @@ main:focus,
 .tabbar {
   flex: none;
   display: flex;
-  align-items: stretch;
-  border-bottom: 1px solid var(--border);
+  align-items: center;
+  height: 41px;
+  /* 罫線を影で引き、表示中のタブの白い背景がその上に重なって本文とつながるようにする */
+  box-shadow: inset 0 -1px 0 var(--border);
   background: var(--bg-side);
+}
+
+.sidebar-toggle {
+  width: 32px;
+  height: 32px;
+  margin: 0 4px;
 }
 
 .tabs {
   flex: 1;
   min-width: 0;
+  align-self: stretch;
   display: flex;
   overflow-x: auto;
-  scrollbar-width: thin;
+  border-left: 1px solid var(--border);
+  scrollbar-width: none;
 }
 
 .tab {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
   max-width: 220px;
+  /* ×の線の右端から縁までが、左の文字の余白と同じに見える幅 */
+  padding-right: 6px;
   border-right: 1px solid var(--border);
   color: var(--text-muted);
+  transition:
+    background-color var(--fast) ease,
+    color var(--fast) ease;
+  animation: tab-in var(--base) var(--ease);
+}
+
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .tab:hover {
   background: var(--bg-hover);
+  color: var(--text);
 }
 
 .tab.is-active {
   background: var(--bg);
   color: var(--text);
-  box-shadow: inset 0 2px 0 var(--brand);
+}
+
+/* 表示中のタブを示す線。切り替えた時は、中央から左右へ伸びる */
+.tab::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--brand);
+  transform: scaleX(0);
+  transition: transform var(--base) var(--ease);
+}
+
+.tab.is-active::before {
+  transform: none;
 }
 
 .tab-label {
+  align-self: stretch;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 4px 8px 12px;
+  padding: 0 4px 0 12px;
   border: none;
   background: none;
   color: inherit;
   font-size: 0.9375rem;
+  line-height: 24px;
+}
+
+.tab-label:focus-visible {
+  outline-offset: -2px;
+  border-radius: 6px;
 }
 
 .tab-name {
@@ -571,9 +794,26 @@ main:focus,
   white-space: nowrap;
 }
 
+/* 閉じるボタンと未コミットの印を、同じ場所に重ねる */
+.tab-end {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.tab-end > * {
+  grid-area: 1 / 1;
+}
+
+.tab-end .tree-mark {
+  transition: opacity var(--fast) ease;
+  pointer-events: none;
+}
+
 /* 隠している間も場所は取っておき、ホバーでタブの幅が変わらないようにする */
 .tab-close {
-  margin-right: 4px;
   opacity: 0;
 }
 
@@ -583,32 +823,29 @@ main:focus,
   opacity: 1;
 }
 
-.sidebar-toggle {
-  align-self: center;
-  width: 32px;
-  height: 32px;
-  margin: 3px 4px;
+.tab-end.has-mark .tab-close {
+  opacity: 0;
+}
+
+.tab:hover .tab-end.has-mark .tab-close,
+.tab-end.has-mark .tab-close:focus-visible {
+  opacity: 1;
+}
+
+.tab:hover .tab-end.has-mark .tree-mark,
+.tab-end.has-mark:focus-within .tree-mark {
+  opacity: 0;
 }
 
 .sidebar-backdrop {
   display: none;
 }
 
-.layout.is-sidebar-hidden {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.is-sidebar-hidden .sidebar {
-  display: none;
-}
-
-.tabs {
-  border-left: 1px solid var(--border);
-}
-
 @media (max-width: 760px) {
-  .layout {
+  .layout,
+  .layout.is-sidebar-hidden {
     grid-template-columns: minmax(0, 1fr);
+    transition: none;
   }
 
   .sidebar {
@@ -620,40 +857,61 @@ main:focus,
     /* 閉じている間は、Tabキーでも読み上げでも中に入れないようにする */
     visibility: hidden;
     transition:
-      transform 0.18s ease,
-      visibility 0s 0.18s;
+      transform var(--base) ease-in,
+      visibility 0s var(--base);
   }
 
   .is-drawer-open .sidebar {
     transform: none;
     visibility: visible;
-    transition: transform 0.18s ease;
-    box-shadow: 0 0 40px rgb(0 0 0 / 0.3);
+    transition: transform var(--slow) var(--ease);
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.24);
   }
 
-  /* 狭い画面は指で操作する事が多いので、ホバーで出すボタンを常に出す */
-  .tab-close,
-  .tree-more {
-    opacity: 1;
-  }
-
-  .is-drawer-open .sidebar-backdrop {
+  /* 背景は引き出しと一緒に暗くなり、一緒に明るくなる */
+  .sidebar-backdrop {
     display: block;
     position: fixed;
     inset: 0;
     z-index: 15;
+    padding: 0;
     border: none;
     background: rgb(0 0 0 / 0.3);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--base) ease,
+      visibility 0s var(--base);
+  }
+
+  .is-drawer-open .sidebar-backdrop {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--slow) ease;
   }
 }
 
 /* 触って操作する画面ではホバーが無いので、隠していたボタンを常に出し、指で押せる大きさにする */
-@media (hover: none), (pointer: coarse) {
+@media (hover: none), (pointer: coarse), (max-width: 760px) {
   .tab-close,
+  .tab-end.has-mark .tab-close,
   .tree-more {
     opacity: 1;
   }
 
+  /* 印と閉じるボタンを重ねず、横に並べる */
+  .tab-end.has-mark {
+    display: flex;
+    gap: 6px;
+    width: auto;
+  }
+
+  .tab:hover .tab-end.has-mark .tree-mark {
+    opacity: 1;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
   .icon-button {
     width: 32px;
     height: 32px;
@@ -664,9 +922,22 @@ main:focus,
     height: 40px;
   }
 
-  .tab-label {
-    padding-top: 11px;
-    padding-bottom: 11px;
+  .tabbar {
+    height: 49px;
+  }
+
+  /* 閉じるボタンが大きい分、右の余白を詰めて左右の見た目を揃える */
+  .tab {
+    padding-right: 2px;
+  }
+
+  .tab-end {
+    width: 32px;
+    height: 32px;
+  }
+
+  .tab-end.has-mark {
+    height: 32px;
   }
 
   .tree-label,
@@ -682,6 +953,8 @@ main:focus,
   flex: none;
   padding: 14px 16px 6px;
 }
+
+/* サイドバーの中は、ホバーの背景・検索欄・行の左右の端を 8px に揃え、アイコンの左端を 16px に揃える */
 
 .brand-logo {
   display: flex;
@@ -738,16 +1011,22 @@ main:focus,
   align-items: center;
   gap: 8px;
   margin: 4px 8px;
-  padding: 7px 8px;
+  padding: 8px;
   border: none;
   border-radius: var(--radius-sm);
   background: none;
   font-weight: 600;
+  line-height: 24px;
   text-align: left;
+  transition: background-color var(--fast) ease;
 }
 
 .repo-switch:hover {
   background: var(--bg-hover);
+}
+
+.repo-switch:active {
+  background: var(--bg-active);
 }
 
 .repo-switch-name {
@@ -760,17 +1039,25 @@ main:focus,
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 4px 12px 8px;
-  padding: 0 8px;
+  margin: 4px 8px 8px;
+  padding: 0 7px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text-muted);
+  transition:
+    border-color var(--base) ease,
+    box-shadow var(--base) ease;
 }
 
+.search-box:hover {
+  border-color: rgb(0 0 0 / 0.16);
+}
+
+/* chobittask の入力欄と同じく、枠を濃くして外側に淡い輪を出す */
 .search-box:focus-within {
   border-color: var(--accent);
-  outline: 1px solid var(--accent);
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 0.08);
 }
 
 .search-shortcut {
@@ -793,7 +1080,8 @@ main:focus,
 .search-box input {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
+  padding: 7px 0;
+  line-height: 24px;
   border: none;
   background: none;
   color: var(--text);
@@ -817,7 +1105,7 @@ main:focus,
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 2px 10px 2px 16px;
+  padding: 2px 12px 2px 16px;
 }
 
 .tree-heading {
@@ -851,6 +1139,20 @@ main:focus,
   align-items: center;
   border-radius: var(--radius-sm);
   padding-right: 4px;
+  transition: background-color var(--fast) ease;
+  /* フォルダを開いた時に、中の行が上から降りてくる */
+  animation: row-in var(--base) var(--ease);
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.tree-row:has(.tree-label:active) {
+  background: var(--bg-active);
 }
 
 .tree-row:hover,
@@ -875,6 +1177,7 @@ main:focus,
   gap: 5px;
   padding: 4px 0;
   border-radius: var(--radius-sm);
+  line-height: 24px;
   cursor: pointer;
   user-select: none;
 }
@@ -899,6 +1202,7 @@ main:focus,
 }
 
 .tree-input-error {
+  animation: row-in var(--base) var(--ease);
   margin: 2px 8px 6px;
   padding: 4px 8px;
   border-radius: 6px;
@@ -907,10 +1211,15 @@ main:focus,
   font-size: 0.875rem;
 }
 
+/* 入力欄に替わっても、行の高さと名前の位置が変わらないようにする */
 .tree-row-editing {
   gap: 5px;
-  padding-top: 2px;
-  padding-bottom: 2px;
+  height: 32px;
+  animation: none;
+}
+
+.tree-row-editing:hover {
+  background: none;
 }
 
 .tree-chevron {
@@ -919,7 +1228,7 @@ main:focus,
   place-items: center;
   width: 14px;
   color: var(--text-muted);
-  transition: transform 0.12s ease;
+  transition: transform var(--base) var(--ease);
 }
 
 .tree-chevron.is-open {
@@ -957,19 +1266,35 @@ main:focus,
   color: var(--warn);
 }
 
+/* 枠と余白の分だけ左へずらし、入力欄の文字を元の名前と同じ位置に置く */
 .tree-input {
   flex: 1;
   min-width: 0;
-  padding: 2px 6px;
+  height: 26px;
+  margin-left: -6px;
+  padding: 0 5px;
   border: 1px solid var(--accent);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--bg);
-  outline: 1px solid var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 0.08);
 }
 
 .tree-input[aria-invalid="true"] {
   border-color: var(--warn);
-  outline-color: var(--warn);
+  box-shadow: 0 0 0 3px rgb(154 79 5 / 0.14);
+  animation: shake 0.3s ease;
+}
+
+/* 使えない名前を確定しようとした時に、小さく横に振って知らせる */
+@keyframes shake {
+  25% {
+    transform: translateX(-3px);
+  }
+
+  75% {
+    transform: translateX(3px);
+  }
 }
 
 .tree-input::placeholder {
@@ -984,10 +1309,16 @@ main:focus,
   border-radius: var(--radius-sm);
   background: none;
   text-align: left;
+  transition: background-color var(--fast) ease;
+  animation: row-in var(--base) var(--ease);
 }
 
 .search-hit:hover {
   background: var(--bg-hover);
+}
+
+.search-hit:active {
+  background: var(--bg-active);
 }
 
 .search-hit.is-current {
@@ -1019,7 +1350,7 @@ mark {
 
 .sync-footer {
   flex: none;
-  padding: 8px 14px;
+  padding: 8px 16px 8px 20px;
   border-top: 1px solid var(--border);
   font-size: 0.875rem;
   color: var(--text-muted);
@@ -1045,6 +1376,15 @@ mark {
   height: 8px;
   border-radius: 50%;
   background: var(--ok);
+  /* 状態が変わった時に1度だけ弾ませ、保存された事に気付けるようにする */
+  animation: dot-pop 0.4s var(--ease);
+}
+
+@keyframes dot-pop {
+  from {
+    transform: scale(1.9);
+    opacity: 0.4;
+  }
 }
 
 .sync-dot-pending {
@@ -1054,7 +1394,7 @@ mark {
 
 .sync-dot-busy {
   background: var(--accent);
-  animation: pulse 1s ease-in-out infinite;
+  animation: pulse 1.2s ease-in-out infinite;
 }
 
 .sync-dot-warn {
@@ -1064,6 +1404,7 @@ mark {
 @keyframes pulse {
   50% {
     opacity: 0.3;
+    transform: scale(0.8);
   }
 }
 
@@ -1097,6 +1438,25 @@ mark {
   padding: 10px 20px;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(8px);
+}
+
+/* 本文をスクロールしたら、見出しの帯の下に罫線を出して本文と分ける */
+@supports (animation-timeline: scroll()) {
+  .doc-header {
+    animation: header-edge linear both;
+    animation-timeline: scroll(nearest);
+    animation-range: 0 32px;
+  }
+}
+
+@keyframes header-edge {
+  to {
+    box-shadow: 0 1px 0 var(--border);
+  }
+}
+
+.doc-header .badge {
+  animation: fade-in var(--slow) ease;
 }
 
 .doc-path {
@@ -1141,7 +1501,13 @@ mark {
 
 .frontmatter summary {
   padding: 6px 12px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background-color var(--fast) ease;
+}
+
+.frontmatter summary:hover {
+  background: var(--bg-hover);
 }
 
 .frontmatter textarea,
@@ -1263,6 +1629,11 @@ mark {
   justify-content: center;
   padding: 12px 0;
   cursor: zoom-in;
+  transition: opacity var(--fast) ease;
+}
+
+.mermaid-figure:hover {
+  opacity: 0.8;
 }
 
 .mermaid-figure svg {
@@ -1291,6 +1662,14 @@ mark {
   border-radius: var(--radius-lg);
   background: var(--bg);
   cursor: zoom-out;
+  animation: zoom-in var(--slow) var(--ease);
+}
+
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
 }
 
 .mermaid-lightbox-close {
@@ -1315,6 +1694,7 @@ mark {
 
 .mermaid-lightbox::backdrop {
   background: rgb(0 0 0 / 0.5);
+  animation: fade-in var(--base) ease;
 }
 
 .mermaid-lightbox svg {
