@@ -79,6 +79,17 @@ export function revealSidebar(): void {
   else if (useUi.getState().sidebarHidden) toggleSidebar();
 }
 
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** 新しいファイルを作るショートカットの表記。⌘N と Ctrl+N はブラウザが新しいウィンドウに使い、ページからは奪えないので、Option/Alt を加える */
+export const NEW_FILE_SHORTCUT = IS_MAC ? "⌘⌥N" : "Ctrl+Alt+N";
+
+/** 新しいファイルのショートカットか。Mac では Option を押すと event.key が別の文字になるので、物理キーで見る */
+export function isNewFileShortcut(event: KeyboardEvent): boolean {
+  const primary = IS_MAC ? event.metaKey : event.ctrlKey;
+  return primary && event.altKey && !event.shiftKey && event.code === "KeyN";
+}
+
 export function requestNewFile(): void {
   revealSidebar();
   useUi.setState({ newFileRequested: true });

@@ -16,7 +16,7 @@ import {
 } from "../lib/paths";
 import { attempt, moveTabsTo, navigate, showToast, useApp } from "../state/app";
 import { removeEntry } from "../state/fileOps";
-import { useUi } from "../state/ui";
+import { NEW_FILE_SHORTCUT, useUi } from "../state/ui";
 import type { Workspace } from "../sync/workspace";
 import { type FileRecord, isDeleted, isDirty, isListed } from "../types";
 import {
@@ -602,6 +602,8 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
         </h2>
         <IconButton
           label="新しいファイル"
+          shortcut={NEW_FILE_SHORTCUT}
+          keyShortcuts="Meta+Alt+N Control+Alt+N"
           onClick={(button) => {
             startNew("new-file", "");
             button.blur();
@@ -657,10 +659,16 @@ function indent(depth: number): number {
 
 function IconButton({
   label,
+  shortcut,
+  keyShortcuts,
   onClick,
   children,
 }: {
   label: string;
+  /** マウスを載せた時に、名前と並べて見せるショートカットの表記 */
+  shortcut?: string;
+  /** aria-keyshortcuts に渡す値 */
+  keyShortcuts?: string;
   onClick: (button: HTMLButtonElement) => void;
   children: React.ReactNode;
 }) {
@@ -668,8 +676,9 @@ function IconButton({
     <button
       type="button"
       className="icon-button"
-      title={label}
+      title={shortcut ? `${label}（${shortcut}）` : label}
       aria-label={label}
+      aria-keyshortcuts={keyShortcuts}
       onClick={(event) => onClick(event.currentTarget)}
     >
       {children}

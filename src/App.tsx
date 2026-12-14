@@ -11,6 +11,8 @@ import { basename } from "./lib/paths";
 import { usePresence } from "./lib/usePresence";
 import { dismissToast, navigate, useApp } from "./state/app";
 import {
+  isNewFileShortcut,
+  requestNewFile,
   revealSidebar,
   toggleSidebar,
   useNarrow,
@@ -80,6 +82,11 @@ function RepoView() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isNewFileShortcut(event)) {
+        event.preventDefault();
+        requestNewFile();
+        return;
+      }
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       if (event.key === "k") {
         event.preventDefault();
