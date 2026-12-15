@@ -6,7 +6,7 @@ export function BrandLogo({ size = "small" }: { size?: "small" | "large" }) {
       role="img"
       aria-label="chobitnote"
     >
-      <img src="/favicon.png" alt="" className="brand-logo__icon" />
+      <img src="/bit.png" alt="" className="brand-logo__icon" />
       <span className="brand-logo__wordmark" aria-hidden="true">
         <span className="brand-logo__chobit">chobit</span>
         <span className="brand-logo__product">note</span>
