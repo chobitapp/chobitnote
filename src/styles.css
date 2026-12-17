@@ -1598,7 +1598,7 @@ mark {
   --crepe-color-hover: #f0f0f0;
   --crepe-color-selected: #e5e5e5;
   --crepe-color-inline-area: #f0f0f0;
-  --crepe-base-font-size: 1.125rem;
+  --crepe-base-font-size: 1.25rem;
   --crepe-font-title: var(--font);
   --crepe-font-default: var(--font);
   --crepe-font-code: var(--font-mono);
@@ -1633,9 +1633,169 @@ mark {
   padding: 16px 72px 160px;
 }
 
+/*
+ * 本文の組版。日本語の長文を読み続けても疲れないことを優先する。
+ * - 文字は 20px、行間は 1.85。和文は欧文より字面が詰まって見えるので、行間を広めに取る
+ * - 1行は全角で 40 字前後に収まる。.doc-body の最大幅と左右の余白で決まる
+ * - 段落の間は、行の送りより明らかに広く空け、段落の切れ目を目で拾えるようにする
+ * - 見出しは太字にして大きさの差を控えめにし、上に広く、下に狭く空けて、続く本文と組にする
+ */
+.milkdown .ProseMirror {
+  --doc-line: 1.85;
+  --doc-gap: 1.2em;
+  line-height: var(--doc-line);
+  letter-spacing: 0.02em;
+  /* 和文と欧文・数字の間に少しの空きを入れる。対応しないブラウザでは何も起きない */
+  text-autospace: normal;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  hanging-punctuation: allow-end;
+  font-kerning: normal;
+}
+
+.milkdown .ProseMirror p {
+  line-height: inherit;
+  padding: 0;
+  margin: var(--doc-gap) 0;
+}
+
+.milkdown .ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+.milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  padding: 0;
+  margin: 2em 0 0.6em;
+}
+
+.milkdown .ProseMirror h1 {
+  font-size: 1.8em;
+  margin-top: 1.4em;
+}
+
+.milkdown .ProseMirror h2 {
+  font-size: 1.45em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid rgb(0 0 0 / 0.12);
+}
+
+.milkdown .ProseMirror h3 {
+  font-size: 1.2em;
+}
+
+.milkdown .ProseMirror h4 {
+  font-size: 1.05em;
+}
+
+.milkdown .ProseMirror :is(h5, h6) {
+  font-size: 1em;
+  color: var(--crepe-color-on-surface-variant);
+}
+
+/* 見出しの直後に続く見出しは、間を詰めて1つのまとまりに見せる */
+.milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) + :is(h2, h3, h4, h5, h6) {
+  margin-top: 0.8em;
+}
+
+.milkdown .ProseMirror a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  transition: text-decoration-color var(--fast) ease;
+}
+
+.milkdown .ProseMirror a:hover {
+  text-decoration-color: currentColor;
+}
+
+.milkdown .ProseMirror strong {
+  font-weight: 700;
+}
+
+.milkdown .ProseMirror code {
+  letter-spacing: 0;
+  line-height: inherit;
+  padding: 0.1em 0.35em;
+  display: inline;
+}
+
+/* 箇条書きは項目どうしの間を段落より狭くし、1つのリストとしてまとまって見せる */
+.milkdown .ProseMirror :is(ul, ol) {
+  margin: var(--doc-gap) 0;
+}
+
+/* 項目の中の段落は余白を持たず、項目どうしの間隔は項目の側で決める。記号と1行目の高さも揃う */
+.milkdown .ProseMirror li p {
+  margin: 0;
+}
+
+.milkdown .ProseMirror li p + p {
+  margin-top: 0.6em;
+}
+
+.milkdown .ProseMirror .milkdown-list-item-block li .label-wrapper,
+.milkdown .ProseMirror .milkdown-list-item-block li .label-wrapper .label {
+  height: calc(var(--doc-line) * 1em);
+  line-height: calc(var(--doc-line) * 1em);
+  padding: 0;
+}
+
+.milkdown .ProseMirror .milkdown-list-item-block {
+  margin: 0.25em 0;
+}
+
+.milkdown .ProseMirror blockquote {
+  margin: var(--doc-gap) 0;
+  padding-left: 1.2em;
+  color: var(--crepe-color-on-surface-variant);
+}
+
+.milkdown .ProseMirror blockquote::before {
+  top: 0.3em;
+  bottom: 0.3em;
+}
+
+.milkdown .ProseMirror blockquote p {
+  margin: 0.4em 0;
+}
+
+.milkdown .ProseMirror hr {
+  margin: 1.6em 0;
+}
+
+.milkdown .ProseMirror :is(.milkdown-code-block, .milkdown-image-block) {
+  margin: 1.2em 0;
+}
+
+.milkdown .ProseMirror .milkdown-code-block {
+  border-radius: var(--radius-sm);
+  letter-spacing: 0;
+}
+
+.milkdown .ProseMirror .milkdown-code-block .cm-content {
+  line-height: 1.65;
+}
+
+.milkdown .ProseMirror .table-wrapper {
+  margin: 1.2em 0;
+}
+
+.milkdown .ProseMirror :is(td, th) p {
+  margin: 0;
+  line-height: 1.6;
+}
+
 @media (max-width: 760px) {
+  .milkdown {
+    --crepe-base-font-size: 1.125rem;
+  }
+
   .milkdown .ProseMirror {
     padding: 12px 20px 120px;
+    --doc-line: 1.8;
   }
 
   .frontmatter {
