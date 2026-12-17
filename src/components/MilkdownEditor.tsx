@@ -5,6 +5,7 @@ import {
   remarkStringifyOptionsCtx,
 } from "@milkdown/kit/core";
 import { useEffect, useRef } from "react";
+import { askClaudeIcon, requestAskClaude } from "../editor/askClaude";
 import { fadeBlockHandleMoves } from "../editor/blockHandle";
 import { openMermaidLightbox, renderMermaid } from "../editor/mermaid";
 import "@milkdown/crepe/theme/common/style.css";
@@ -120,6 +121,14 @@ export function MilkdownEditor(props: Props) {
           codeLabel: "コード",
           latexLabel: "数式",
           linkLabel: "リンク",
+          buildToolbar: (builder) => {
+            builder.addGroup("ask", "AI").addItem("ask-claude", {
+              icon: askClaudeIcon,
+              label: "Claude に質問",
+              active: () => false,
+              onRun: (ctx) => requestAskClaude(ctx, propsRef.current.label),
+            });
+          },
         },
         [Crepe.Feature.LinkTooltip]: {
           inputPlaceholder: "リンク先の URL を貼り付け",

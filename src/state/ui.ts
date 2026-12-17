@@ -18,6 +18,12 @@ export interface ConfirmRequest {
   resolve: (confirmed: boolean) => void;
 }
 
+/** 選択した文をClaudeに質問する入力欄に渡す内容 */
+export interface AskClaudeRequest {
+  documentName: string;
+  selected: string;
+}
+
 interface UiState {
   /** 狭い画面で、引き出しのサイドバーを開いているか */
   drawerOpen: boolean;
@@ -25,6 +31,7 @@ interface UiState {
   sidebarHidden: boolean;
   sidebarView: SidebarView;
   confirm: ConfirmRequest | null;
+  askClaude: AskClaudeRequest | null;
   /** ファイル一覧の外から、新しいファイルの入力欄を出すよう頼まれている時の、作成先のフォルダ。""は最上位 */
   newFileRequested: string | null;
   /** 開いた直後に本文へフォーカスを移すファイル。作成した直後に、そのまま書き始められるようにする */
@@ -37,6 +44,7 @@ export const useUi = create<UiState>(() => ({
   sidebarView:
     localStorage.getItem(SIDEBAR_VIEW_KEY) === "recent" ? "recent" : "tree",
   confirm: null,
+  askClaude: null,
   newFileRequested: null,
   focusEditorPath: null,
 }));

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { flushSync } from "react-dom";
+import { AskClaudeDialog } from "./components/AskClaudeDialog";
 import { BrandLogo } from "./components/BrandLogo";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { EditorPane } from "./components/EditorPane";
@@ -50,6 +51,7 @@ export function App() {
         <Home />
       )}
       <ConfirmDialog />
+      <AskClaudeDialog />
       {toast.shown && (
         <div
           className={`toast ${toast.leaving ? "is-leaving" : ""}`}

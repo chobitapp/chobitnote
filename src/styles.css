@@ -462,6 +462,49 @@ main:focus,
   background: #a81f1f;
 }
 
+.confirm-actions .button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.confirm-actions .button-primary:hover {
+  background: #000000;
+}
+
+/* ---- Claude に質問 ---- */
+
+.ask-claude {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.ask-claude-quote {
+  max-height: 160px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask-claude textarea {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  resize: vertical;
+}
+
+.ask-claude textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
 /* ---- ホーム ---- */
 
 .home,
