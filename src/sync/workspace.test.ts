@@ -166,3 +166,26 @@ test("既存のファイルと同じ名前のフォルダの中には、ファ�
   expect(workspace.files.has("a.md/b.md")).toBe(false);
   expect(remote.log.length).toBe(commitsBefore);
 });
+
+test("取り込んだファイルには、そのpathを最後に変えたコミットの時刻を更新日時として入れる", async () => {
+  const { remote, workspace } = await setup({ "a.md": "a\n", "b.md": "b\n" });
+  const cloned = workspace.files.get("a.md")?.updatedAt;
+  expect(cloned).toBeTypeOf("number");
+
+  await remote.pushFromElsewhere({ "b.md": "b 2\n" });
+  await workspace.sync();
+
+  expect(workspace.files.get("a.md")?.updatedAt).toBe(cloned);
+  expect(workspace.files.get("b.md")?.updatedAt).toBeGreaterThan(
+    cloned ?? Number.POSITIVE_INFINITY,
+  );
+});
+
+test("ローカルで編集したファイルは、編集した時刻を更新日時にする", async () => {
+  const { workspace } = await setup({ "a.md": "a\n" });
+  const before = Date.now();
+
+  await workspace.writeText("a.md", "a 2\n");
+
+  expect(workspace.files.get("a.md")?.updatedAt).toBeGreaterThanOrEqual(before);
+});

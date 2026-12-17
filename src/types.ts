@@ -30,6 +30,8 @@ export interface FileRecord {
   /** 同期済みのコミットで、このpathにあるblob sha。リモートに無ければnull */
   remoteSha: string | null;
   conflict?: FileConflict;
+  /** 内容が最後に変わった時刻（ms）。ローカルの編集は編集した時刻、GitHubから取り込んだ内容はそのpathを最後に変えたコミットの時刻。まだ分からなければundefined */
+  updatedAt?: number;
 }
 
 export function isDirty(file: FileRecord): boolean {

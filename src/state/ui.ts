@@ -6,6 +6,10 @@ import { useApp } from "./app";
 export const NARROW_QUERY = "(max-width: 760px)";
 
 const SIDEBAR_HIDDEN_KEY = "chobitnote-sidebar-hidden";
+const SIDEBAR_VIEW_KEY = "chobitnote-sidebar-view";
+
+/** サイドバーに、ファイルのツリーと最近更新したファイルのどちらを出すか */
+export type SidebarView = "tree" | "recent";
 
 export interface ConfirmRequest {
   title: string;
@@ -19,6 +23,7 @@ interface UiState {
   drawerOpen: boolean;
   /** 広い画面で、サイドバーを畳んでいるか */
   sidebarHidden: boolean;
+  sidebarView: SidebarView;
   confirm: ConfirmRequest | null;
   /** ファイル一覧の外から、新しいファイルの入力欄を出すよう頼まれている時の、作成先のフォルダ。""は最上位 */
   newFileRequested: string | null;
@@ -29,6 +34,8 @@ interface UiState {
 export const useUi = create<UiState>(() => ({
   drawerOpen: false,
   sidebarHidden: localStorage.getItem(SIDEBAR_HIDDEN_KEY) === "1",
+  sidebarView:
+    localStorage.getItem(SIDEBAR_VIEW_KEY) === "recent" ? "recent" : "tree",
   confirm: null,
   newFileRequested: null,
   focusEditorPath: null,
@@ -73,6 +80,11 @@ export function toggleSidebar(): void {
   useUi.setState({ sidebarHidden });
 }
 
+export function setSidebarView(sidebarView: SidebarView): void {
+  localStorage.setItem(SIDEBAR_VIEW_KEY, sidebarView);
+  useUi.setState({ sidebarView });
+}
+
 /** サイドバーが見えていなければ出す */
 export function revealSidebar(): void {
   if (isNarrow()) useUi.setState({ drawerOpen: true });
@@ -93,6 +105,8 @@ export function isNewFileShortcut(event: KeyboardEvent): boolean {
 /** 新しいファイルの入力欄を、parent のフォルダの中に出す */
 export function requestNewFile(parent = ""): void {
   revealSidebar();
+  // 入力欄はツリーに出すので、最近更新したファイルを出していたらツリーに戻す
+  setSidebarView("tree");
   useUi.setState({ newFileRequested: parent });
 }
 

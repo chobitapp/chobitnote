@@ -14,6 +14,7 @@ import { isDirty } from "../types";
 import { BrandLogo } from "./BrandLogo";
 import { FileTree } from "./FileTree";
 import { RepoIcon, SearchIcon } from "./icons";
+import { RecentFiles, SidebarViewSwitch } from "./RecentFiles";
 import { SIDEBAR_ID } from "./TabBar";
 
 export const SEARCH_INPUT_ID = "search-input";
@@ -35,6 +36,7 @@ export function Sidebar({
   const [query, setQuery] = useState("");
   const repo = workspace.meta.fullName;
   const newFileRequested = useUi((state) => state.newFileRequested);
+  const view = useUi((state) => state.sidebarView);
   const asideRef = useRef<HTMLElement>(null);
   const resultsRef = useRef<HTMLUListElement>(null);
 
@@ -143,7 +145,11 @@ export function Sidebar({
         )}
       </search>
       {query.trim() === "" ? (
-        <FileTree workspace={workspace} />
+        view === "recent" ? (
+          <RecentFiles repo={repo} />
+        ) : (
+          <FileTree workspace={workspace} viewSwitch={<SidebarViewSwitch />} />
+        )
       ) : (
         <SearchResults
           repo={repo}

@@ -4,6 +4,7 @@ import type { RepoSummary, UserInfo } from "../types";
 const API = "https://api.github.com";
 const BLOB_BATCH_SIZE = 40;
 const BLOB_CONCURRENCY = 4;
+const HISTORY_BATCH_SIZE = 50;
 
 export class GitHubError extends Error {
   constructor(
@@ -250,6 +251,82 @@ export class GitHubClient {
       } else {
         result.set(sha, blob.text);
       }
+    }
+    return result;
+  }
+
+  /** commitShaから辿って、各pathを最後に変えたコミットの時刻（ms）を返す。辿れないpathは結果に含めない */
+  async getLastCommitTimes(
+    fullName: string,
+    commitSha: string,
+    paths: string[],
+  ): Promise<Map<string, number>> {
+    const result = new Map<string, number>();
+    const batches: string[][] = [];
+    for (let i = 0; i < paths.length; i += HISTORY_BATCH_SIZE) {
+      batches.push(paths.slice(i, i + HISTORY_BATCH_SIZE));
+    }
+    let next = 0;
+    const worker = async () => {
+      while (next < batches.length) {
+        const batch = batches[next++];
+        if (!batch) return;
+        const times = await this.getLastCommitTimeBatch(
+          fullName,
+          commitSha,
+          batch,
+        );
+        for (const [path, time] of times) result.set(path, time);
+      }
+    };
+    await Promise.all(
+      Array.from(
+        { length: Math.min(BLOB_CONCURRENCY, batches.length) },
+        worker,
+      ),
+    );
+    return result;
+  }
+
+  // RESTのコミット一覧は変更したpathを含まないので、GraphQLのhistoryをpathごとにaliasでまとめて引く
+  private async getLastCommitTimeBatch(
+    fullName: string,
+    commitSha: string,
+    paths: string[],
+  ): Promise<Map<string, number>> {
+    const [owner, name] = fullName.split("/");
+    const fields = paths
+      .map(
+        (path, index) =>
+          `h${index}: history(first: 1, path: ${JSON.stringify(path)}) { nodes { committedDate } }`,
+      )
+      .join("\n");
+    const data = await this.request<{
+      data?: {
+        repository: {
+          object: Record<
+            string,
+            { nodes: { committedDate: string }[] } | null
+          > | null;
+        };
+      };
+      errors?: { message: string }[];
+    }>("POST", "/graphql", {
+      query: `query($owner: String!, $name: String!, $oid: GitObjectID!) { repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {\n${fields}\n} } } }`,
+      variables: { owner, name, oid: commitSha },
+    });
+    if (!data.data) {
+      throw new GitHubError(
+        502,
+        data.errors?.[0]?.message ?? "GraphQL の応答が不正です",
+      );
+    }
+    const result = new Map<string, number>();
+    const commit = data.data.repository.object;
+    for (const [index, path] of paths.entries()) {
+      const date = commit?.[`h${index}`]?.nodes[0]?.committedDate;
+      const time = date ? Date.parse(date) : Number.NaN;
+      if (!Number.isNaN(time)) result.set(path, time);
     }
     return result;
   }

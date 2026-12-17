@@ -1,6 +1,7 @@
 import {
   type DragEvent,
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useId,
   useMemo,
@@ -137,7 +138,14 @@ function useExpanded(repo: string, currentPath: string | null) {
   return { expanded, update };
 }
 
-export function FileTree({ workspace }: { workspace: Workspace }) {
+export function FileTree({
+  workspace,
+  viewSwitch,
+}: {
+  workspace: Workspace;
+  /** 見出しの代わりにツールバーへ置く、表示の切り替え */
+  viewSwitch: ReactNode;
+}) {
   const files = useApp((state) => state.files);
   const treeFiles = useApp((state) => state.treeFiles);
   const repo = workspace.meta.fullName;
@@ -597,9 +605,10 @@ export function FileTree({ workspace }: { workspace: Workspace }) {
   return (
     <div className="tree">
       <div className="tree-toolbar">
-        <h2 className="tree-heading" id={headingId}>
+        <h2 className="visually-hidden" id={headingId}>
           ファイル
         </h2>
+        {viewSwitch}
         <IconButton
           label="新しいファイル"
           shortcut={NEW_FILE_SHORTCUT}

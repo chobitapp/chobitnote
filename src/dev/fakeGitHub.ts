@@ -4,6 +4,8 @@ interface FakeCommit {
   tree: string;
   parents: string[];
   message: string;
+  /** ISO 8601。日時を持たない古い保存データでは無い */
+  date?: string;
 }
 
 type FlatTree = Record<string, { sha: string; mode: string }>;
@@ -41,6 +43,7 @@ export class FakeGitHub {
         tree: treeSha,
         parents: [],
         message: "initial",
+        date: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
       });
     }
     return fake;
@@ -189,6 +192,20 @@ export class FakeGitHub {
       this.state.head = body.sha;
       return json({ object: { sha: body.sha } });
     }
+    if (method === "POST" && path === "/graphql" && body.variables?.oid) {
+      const object: Record<string, unknown> = {};
+      const pattern = /(\w+): history\(first: 1, path: ("(?:[^"\\]|\\.)*")\)/g;
+      for (const match of String(body.query).matchAll(pattern)) {
+        const [, alias, quoted] = match;
+        if (!alias || !quoted) continue;
+        const date = this.lastChange(
+          body.variables.oid,
+          JSON.parse(quoted),
+        )?.date;
+        object[alias] = { nodes: date ? [{ committedDate: date }] : [] };
+      }
+      return json({ data: { repository: { object } } });
+    }
     if (method === "POST" && path === "/graphql") {
       const repository: Record<string, unknown> = {};
       const pattern = /(\w+): object\(oid: "([0-9a-f]+)"\)/g;
@@ -223,6 +240,23 @@ export class FakeGitHub {
     };
   }
 
+  /** commitShaから最初の親を辿り、pathの内容を最後に変えたコミットを返す */
+  private lastChange(commitSha: string, path: string): FakeCommit | undefined {
+    let commit = this.state.commits[commitSha];
+    while (commit) {
+      const parent = commit.parents[0]
+        ? this.state.commits[commit.parents[0]]
+        : undefined;
+      const blob = this.state.trees[commit.tree]?.[path]?.sha;
+      const parentBlob = parent
+        ? this.state.trees[parent.tree]?.[path]?.sha
+        : undefined;
+      if (blob !== parentBlob) return blob === undefined ? undefined : commit;
+      commit = parent;
+    }
+    return undefined;
+  }
+
   private headTree(): FlatTree {
     const commit = this.state.commits[this.state.head];
     return (commit && this.state.trees[commit.tree]) || {};
@@ -244,7 +278,8 @@ export class FakeGitHub {
     return sha;
   }
 
-  private async putCommit(commit: FakeCommit): Promise<string> {
+  private async putCommit(input: FakeCommit): Promise<string> {
+    const commit = { ...input, date: input.date ?? new Date().toISOString() };
     const sha = await gitBlobSha(`commit ${JSON.stringify(commit)}`);
     this.state.commits[sha] = commit;
     return sha;

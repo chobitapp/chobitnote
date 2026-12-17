@@ -127,7 +127,9 @@ export class Workspace {
       //削除・移動の直後に、閉じかけのエディタから届く書き込みでファイルを復活させない
       if (!current || isDeleted(current) || current.text === text) return;
       const localSha = await gitBlobSha(text);
-      await this.putFiles([{ ...current, text, bytes: null, localSha }]);
+      await this.putFiles([
+        { ...current, text, bytes: null, localSha, updatedAt: Date.now() },
+      ]);
       this.scheduleEditCommit(path);
     });
   }
@@ -147,6 +149,7 @@ export class Workspace {
           localSha,
           remoteSha: tombstone?.remoteSha ?? null,
           conflict: tombstone?.conflict,
+          updatedAt: Date.now(),
         },
       ]);
       this.scheduleEditCommit(path);
@@ -168,6 +171,7 @@ export class Workspace {
           localSha,
           remoteSha: tombstone?.remoteSha ?? null,
           conflict: tombstone?.conflict,
+          updatedAt: Date.now(),
         },
       ]);
       this.commitSoon({ paths: [path] });
@@ -242,10 +246,11 @@ export class Workspace {
       } else if (conflict.remoteSha === null) {
         await this.putFiles([], [path], [path]);
       } else {
+        const { updatedAt: _, ...unchanged } = rest;
         await this.putFiles(
           [
             {
-              ...rest,
+              ...unchanged,
               mode: conflict.mode,
               text: conflict.remoteText,
               bytes: null,
@@ -267,6 +272,7 @@ export class Workspace {
     return this.remote(async () => {
       await this.pull();
       await this.commitLeftovers();
+      await this.fillUpdatedAt();
     });
   }
 
@@ -400,6 +406,42 @@ export class Workspace {
       treeSha: head.treeSha,
     };
     await this.putFiles(put, removed, replaced, this.repoMeta);
+  }
+
+  /** GitHubから取り込んだまま更新日時の分からないテキストファイルに、そのpathを最後に変えたコミットの時刻を入れる */
+  private async fillUpdatedAt(): Promise<void> {
+    const { fullName, headSha } = this.repoMeta;
+    if (headSha === null) return;
+    const unknown = (files: Iterable<FileRecord>) =>
+      [...files].filter(
+        (file) =>
+          file.updatedAt === undefined &&
+          file.remoteSha !== null &&
+          file.localSha === file.remoteSha &&
+          !file.conflict &&
+          isTextPath(file.path),
+      );
+    const targets = unknown(this.fileMap.values());
+    if (targets.length === 0) return;
+    let times: Map<string, number>;
+    try {
+      times = await this.github.getLastCommitTimes(
+        fullName,
+        headSha,
+        targets.map((file) => file.path),
+      );
+    } catch (error) {
+      // 更新日時は一覧の並びに使うだけなので、取れなくても同期は失敗にしない。次の同期で取り直す
+      if (error instanceof UnauthenticatedError) throw error;
+      console.warn("更新日時を取得できませんでした", error);
+      return;
+    }
+    // 問い合わせの間に編集や取り込みで変わったファイルは、今の状態を見て決め直す
+    const put = unknown(this.fileMap.values()).flatMap((file) => {
+      const updatedAt = times.get(file.path);
+      return updatedAt === undefined ? [] : [{ ...file, updatedAt }];
+    });
+    if (put.length > 0) await this.putFiles(put);
   }
 
   private async commitLeftovers(): Promise<void> {
