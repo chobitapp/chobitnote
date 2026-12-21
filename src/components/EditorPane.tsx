@@ -1,66 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { blobUrl, resolveImageUrl, saveUploadedImage } from "../editor/images";
 import { joinFrontmatter, splitFrontmatter } from "../lib/frontmatter";
 import { isImagePath, isMarkdownPath } from "../lib/paths";
 import { attempt, github, showToast, useApp } from "../state/app";
 import { removeEntry } from "../state/fileOps";
-import { requestNewFile, useUi } from "../state/ui";
+import { useUi } from "../state/ui";
 import type { Workspace } from "../sync/workspace";
 import { type FileRecord, isDeleted, isDirty } from "../types";
 import { MoreIcon } from "./icons";
 import { Menu, type MenuState, menuBelow } from "./Menu";
 import { MilkdownEditor } from "./MilkdownEditor";
-import { panelId, tabId } from "./TabBar";
 
-/** タブごとに文書を開いたままにし、表示中のタブ以外は隠す。切り替えても、編集の取り消し履歴とスクロール位置が残る */
-export function EditorPane({ workspace }: { workspace: Workspace }) {
-  const active = useApp((state) => state.route.path);
-  const tabs = useApp((state) => state.tabs);
-  const cloning = useApp((state) => state.status.phase === "cloning");
-
-  return (
-    <>
-      {active === null && (
-        <div className="tab-panel">
-          {cloning ? (
-            <div className="empty" role="status">
-              <p>GitHub からリポジトリを取り込んでいます…</p>
-            </div>
-          ) : (
-            <div className="empty">
-              <p>
-                ファイル一覧からファイルを選ぶか、新しいファイルを作成してください。
-              </p>
-              <p>
-                <button
-                  type="button"
-                  className="button-primary"
-                  onClick={() => requestNewFile()}
-                >
-                  新しいファイルを作成
-                </button>
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-      {tabs.map((path) => (
-        <div
-          key={path}
-          className="tab-panel"
-          role="tabpanel"
-          id={panelId(path)}
-          aria-labelledby={tabId(path)}
-          hidden={path !== active}
-        >
-          <DocView workspace={workspace} path={path} />
-        </div>
-      ))}
-    </>
-  );
-}
-
-function DocView({ workspace, path }: { workspace: Workspace; path: string }) {
+/** 1つのファイルの表示。分割の幅を変える間も描き直さないよう、memoにする */
+export const DocView = memo(function DocView({
+  workspace,
+  path,
+}: {
+  workspace: Workspace;
+  path: string;
+}) {
   const file = useApp((state) => state.files.get(path));
   const revision = useApp((state) => state.revisions[path] ?? 0);
   const cloning = useApp((state) => state.status.phase === "cloning");
@@ -104,7 +62,7 @@ function DocView({ workspace, path }: { workspace: Workspace; path: string }) {
       </div>
     </div>
   );
-}
+});
 
 /** 開いているファイルへの操作。ファイル一覧を出していない時にも届くよう、文書の側にも置く */
 function DocMenu({

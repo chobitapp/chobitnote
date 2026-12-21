@@ -16,7 +16,25 @@ import {
   type SyncStatus,
   type UserInfo,
 } from "../types";
-import { closeTabs, isUnder, moveTabs, openTab, type Tabs } from "./tabs";
+import {
+  closeFiles,
+  type DropZone,
+  deselect,
+  focusedGroup,
+  focusGroup,
+  type Layout,
+  mergeGroup,
+  moveFiles,
+  openBeside,
+  openFile,
+  parseLayout,
+  placeFile,
+  resizeGroups,
+  showTab,
+  singleLayout,
+  splitGroup,
+} from "./layout";
+import { isUnder } from "./tabs";
 
 const POLL_INTERVAL_MS = 60_000;
 const MIN_SYNC_INTERVAL_MS = 10_000;
@@ -33,8 +51,8 @@ interface AppState {
   auth: "unknown" | "in" | "out";
   user: UserInfo | null;
   route: Route;
-  /** 開いているタブのpath。表示中のタブはroute.path */
-  tabs: string[];
+  /** エディタの分割と、それぞれで開いているタブ。フォーカスのある分割で表示中のタブはroute.pathと同じ */
+  layout: Layout;
   localRepos: RepoMeta[];
   workspace: Workspace | null;
   /** リポジトリを開けなかった理由 */
@@ -56,7 +74,7 @@ export const useApp = create<AppState>(() => ({
   auth: "unknown",
   user: null,
   route: { repo: null, path: null },
-  tabs: [],
+  layout: singleLayout(),
   localRepos: [],
   workspace: null,
   repoError: null,
@@ -199,23 +217,22 @@ async function applyRoute(target: Route): Promise<void> {
   }
 }
 
-/** routeに移り、表示するファイルをタブに開く。別のリポジトリに移った時は、そのリポジトリで前回開いていたタブを戻す */
+/** routeに移り、表示するファイルをタブに開く。別のリポジトリに移った時は、そのリポジトリで前回開いていた分割とタブを戻す */
 function enterRoute(target: Route): Route {
   const previous = useApp.getState();
   let route = target;
-  let tabs: Tabs;
+  let layout = previous.layout;
   if (route.repo !== previous.route.repo) {
-    tabs = loadTabs(route.repo);
-    if (route.path === null && tabs.active !== null) {
-      route = { ...route, path: tabs.active };
+    layout = loadLayout(route.repo);
+    const { active } = focusedGroup(layout);
+    if (route.path === null && active !== null) {
+      route = { ...route, path: active };
       history.replaceState(null, "", routeUrl(route));
     }
-  } else {
-    tabs = { paths: previous.tabs, active: previous.route.path };
   }
-  tabs = route.path ? openTab(tabs, route.path) : { ...tabs, active: null };
-  useApp.setState({ route, tabs: tabs.paths });
-  saveTabs(route.repo, tabs);
+  layout = route.path ? openFile(layout, route.path) : deselect(layout);
+  useApp.setState({ route, layout });
+  saveLayout(route.repo, layout);
   return route;
 }
 
@@ -223,49 +240,82 @@ function tabsKey(repo: string): string {
   return `chobitnote-tabs:${repo}`;
 }
 
-function loadTabs(repo: string | null): Tabs {
-  const empty: Tabs = { paths: [], active: null };
-  if (!repo) return empty;
+function loadLayout(repo: string | null): Layout {
+  if (!repo) return singleLayout();
   try {
-    const saved = JSON.parse(localStorage.getItem(tabsKey(repo)) ?? "null");
-    if (!Array.isArray(saved?.paths)) return empty;
-    const paths = saved.paths.filter(
-      (path: unknown): path is string => typeof path === "string",
+    return parseLayout(
+      JSON.parse(localStorage.getItem(tabsKey(repo)) ?? "null"),
     );
-    const active = paths.includes(saved.active) ? saved.active : null;
-    return { paths, active };
   } catch {
-    return empty;
+    return singleLayout();
   }
 }
 
-function saveTabs(repo: string | null, tabs: Tabs): void {
+function saveLayout(repo: string | null, layout: Layout): void {
   if (!repo) return;
-  localStorage.setItem(tabsKey(repo), JSON.stringify(tabs));
+  localStorage.setItem(tabsKey(repo), JSON.stringify(layout));
 }
 
-function updateTabs(change: (tabs: Tabs) => Tabs): void {
-  const { route, tabs } = useApp.getState();
-  const next = change({ paths: tabs, active: route.path });
-  useApp.setState({ tabs: next.paths });
-  saveTabs(route.repo, next);
-  if (next.active !== route.path) {
-    navigate({ repo: route.repo, path: next.active }, true);
+/** 分割を変え、フォーカスのある分割で表示中のファイルが変わったらURLも合わせる。ファイルを開く操作では、戻るボタンで戻れるようhistoryに"push"で積む */
+function updateLayout(
+  change: (layout: Layout) => Layout,
+  mode: "push" | "replace" = "replace",
+): void {
+  const { route, layout } = useApp.getState();
+  const next = change(layout);
+  if (next === layout) return;
+  useApp.setState({ layout: next });
+  saveLayout(route.repo, next);
+  const { active } = focusedGroup(next);
+  if (active !== route.path) {
+    navigate({ repo: route.repo, path: active }, mode === "replace");
   }
+}
+
+/** タブを、今ある分割の中で表示する */
+export function selectTab(path: string): void {
+  updateLayout((layout) => showTab(layout, path), "push");
+}
+
+/** 右隣の分割に開く */
+export function openToSide(path: string): void {
+  updateLayout((layout) => openBeside(layout, path), "push");
+}
+
+/** groupIdの分割か、その左右に作る新しい分割に置く */
+export function placeTab(path: string, groupId: number, zone: DropZone): void {
+  updateLayout((layout) => placeFile(layout, path, groupId, zone), "push");
+}
+
+export function splitEditor(groupId: number): void {
+  updateLayout((layout) => splitGroup(layout, groupId));
+}
+
+export function mergeEditor(groupId: number): void {
+  updateLayout((layout) => mergeGroup(layout, groupId));
+}
+
+export function focusEditorGroup(groupId: number): void {
+  if (useApp.getState().layout.focused === groupId) return;
+  updateLayout((layout) => focusGroup(layout, groupId));
+}
+
+export function resizeEditor(leftId: number, ratio: number): void {
+  updateLayout((layout) => resizeGroups(layout, leftId, ratio));
 }
 
 export function closeTab(path: string): void {
-  updateTabs((tabs) => closeTabs(tabs, (open) => open === path));
+  updateLayout((layout) => closeFiles(layout, (open) => open === path));
 }
 
 /** 削除したファイルか、フォルダの中のファイルのタブを閉じる */
 export function closeTabsUnder(path: string): void {
-  updateTabs((tabs) => closeTabs(tabs, (open) => isUnder(open, path)));
+  updateLayout((layout) => closeFiles(layout, (open) => isUnder(open, path)));
 }
 
 /** 移動・改名したファイルか、フォルダの中のファイルのタブを付け替える */
 export function moveTabsTo(from: string, to: string): void {
-  updateTabs((tabs) => moveTabs(tabs, from, to));
+  updateLayout((layout) => moveFiles(layout, from, to));
 }
 
 async function closeRepo(): Promise<void> {

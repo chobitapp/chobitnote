@@ -7,8 +7,8 @@ import {
 } from "react";
 import { basename, dirname } from "../lib/paths";
 import type { SearchHit } from "../search/searchIndex";
-import { navigate, retrySync, search, useApp } from "../state/app";
-import { useUi } from "../state/ui";
+import { navigate, openToSide, retrySync, search, useApp } from "../state/app";
+import { opensToSide, useUi } from "../state/ui";
 import type { Workspace } from "../sync/workspace";
 import { isDirty } from "../types";
 import { BrandLogo } from "./BrandLogo";
@@ -73,7 +73,10 @@ export function Sidebar({
     if (event.key === "ArrowDown") {
       hits()[0]?.focus();
     } else if (event.key === "Enter") {
-      hits()[0]?.click();
+      const path = hits()[0]?.dataset.path;
+      if (path === undefined) return;
+      if (opensToSide(event)) openToSide(path);
+      else navigate({ repo, path });
     } else if (event.key === "Escape" && query !== "") {
       // 引き出しを閉じる Escape より先に、検索を取り消す
       event.stopPropagation();
@@ -92,6 +95,8 @@ export function Sidebar({
       all[index + 1]?.focus();
     } else if (event.key === "ArrowUp") {
       (all[index - 1] ?? document.getElementById(SEARCH_INPUT_ID))?.focus();
+    } else if (event.key === "Enter" && opensToSide(event)) {
+      openToSide(all[index]?.dataset.path ?? "");
     } else {
       return;
     }
@@ -213,7 +218,11 @@ function SearchResults({
               type="button"
               className={`search-hit ${hit.path === currentPath ? "is-current" : ""}`}
               aria-current={hit.path === currentPath ? "page" : undefined}
-              onClick={() => navigate({ repo, path: hit.path })}
+              data-path={hit.path}
+              onClick={(event) => {
+                if (opensToSide(event)) openToSide(hit.path);
+                else navigate({ repo, path: hit.path });
+              }}
             >
               <span className="search-hit-name">{basename(hit.path)}</span>
               {dirname(hit.path) !== "" && (

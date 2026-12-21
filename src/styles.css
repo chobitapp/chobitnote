@@ -726,6 +726,82 @@ main:focus,
   flex-direction: column;
 }
 
+/* ---- エディタの分割 ---- */
+
+.editor-groups {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  /* 分割の幅が下限まで縮んでも収まらない時は、横にスクロールする */
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* 幅の下限は、src/components/EditorArea.tsxのMIN_GROUP_WIDTHと揃える */
+.editor-group {
+  flex: 1 1 0;
+  min-width: min(260px, 100%);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: editor-group / inline-size;
+}
+
+.editor-group-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 見た目は1pxの罫線にし、つかめる範囲だけを左右に広げる */
+.group-divider {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  width: 1px;
+  background: var(--border);
+  cursor: col-resize;
+  touch-action: none;
+  /* ドラッグやダブルクリックで、隣の本文を選択させない */
+  user-select: none;
+}
+
+.group-divider::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+  transition: background-color var(--fast) ease;
+}
+
+.group-divider:is(:hover, :active, :focus-visible)::after {
+  background: var(--brand-soft);
+}
+
+/* 落とした後にファイルが入る範囲。この要素がdragleaveを起こさないよう、ポインタは通す */
+.drop-zone {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: var(--brand-soft);
+  pointer-events: none;
+  transition: inset var(--fast) ease;
+}
+
+.drop-zone.is-left {
+  right: 50%;
+}
+
+.drop-zone.is-right {
+  left: 50%;
+}
+
+/* 文書の要素は、分割の間を移す為だけの入れ物。.docの高さの基準を.tab-panelにする */
+.doc-host {
+  display: contents;
+}
+
 /* スクロール位置をタブごとに残すよう、スクロールはタブの中身ごとに行う */
 .tab-panel {
   flex: 1;
@@ -739,6 +815,10 @@ main:focus,
   display: none;
 }
 
+.tab-panel:focus-visible {
+  outline-offset: -2px;
+}
+
 .tabbar {
   flex: none;
   display: flex;
@@ -749,10 +829,22 @@ main:focus,
   background: var(--bg-side);
 }
 
+.tabbar.is-drop-target {
+  background: var(--brand-soft);
+}
+
 .sidebar-toggle {
+  flex: none;
   width: 32px;
   height: 32px;
   margin: 0 4px;
+}
+
+.tabbar-actions {
+  flex: none;
+  display: flex;
+  margin-left: auto;
+  padding: 0 4px;
 }
 
 .tabs {
@@ -811,6 +903,15 @@ main:focus,
 
 .tab.is-active::before {
   transform: none;
+}
+
+/* 次に開くファイルがどの分割に出るかを、線の色で見分けられるようにする */
+.editor-group:not(.is-focused) .tab.is-active {
+  color: var(--text-muted);
+}
+
+.editor-group:not(.is-focused) .tab::before {
+  background: rgb(0 0 0 / 0.2);
 }
 
 .tab-label {
@@ -1847,6 +1948,27 @@ mark {
 
   .plain-editor {
     padding: 12px 20px 120px;
+  }
+}
+
+/* 分割して狭くなった本文は、右の余白を詰めて1行の字数を確保する。左はブロック操作のハンドルが出る場所として残す */
+@media (min-width: 761px) {
+  @container editor-group (max-width: 520px) {
+    .milkdown {
+      --crepe-base-font-size: 1.125rem;
+    }
+
+    .milkdown .ProseMirror {
+      padding: 12px 24px 120px 72px;
+    }
+
+    .frontmatter {
+      margin: 8px 24px 0 72px;
+    }
+
+    .plain-editor {
+      padding: 12px 24px 120px;
+    }
   }
 }
 

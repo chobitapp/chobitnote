@@ -3,15 +3,15 @@ import { flushSync } from "react-dom";
 import { AskClaudeDialog } from "./components/AskClaudeDialog";
 import { BrandLogo } from "./components/BrandLogo";
 import { ConfirmDialog } from "./components/ConfirmDialog";
-import { EditorPane } from "./components/EditorPane";
+import { EditorArea } from "./components/EditorArea";
 import { Home } from "./components/Home";
 import { CloseIcon } from "./components/icons";
 import { SEARCH_INPUT_ID, Sidebar } from "./components/Sidebar";
-import { TabBar } from "./components/TabBar";
 import { basename, dirname } from "./lib/paths";
 import { usePresence } from "./lib/usePresence";
 import { dismissToast, navigate, useApp } from "./state/app";
 import {
+  handleSplitShortcut,
   isNewFileShortcut,
   requestNewFile,
   revealSidebar,
@@ -106,6 +106,10 @@ function RepoView() {
         requestNewFile(newFileParent());
         return;
       }
+      if (handleSplitShortcut(event)) {
+        event.preventDefault();
+        return;
+      }
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       if (event.key === "k") {
         event.preventDefault();
@@ -192,8 +196,7 @@ function RepoView() {
       />
       {/* 引き出しを開いている間は、背後の本文を操作させない */}
       <main className="main" id={MAIN_ID} tabIndex={-1} inert={drawerOpen}>
-        <TabBar />
-        <EditorPane workspace={workspace} />
+        <EditorArea workspace={workspace} />
       </main>
     </div>
   );

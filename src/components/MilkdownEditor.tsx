@@ -7,6 +7,7 @@ import {
 import { useEffect, useRef } from "react";
 import { askClaudeIcon, requestAskClaude } from "../editor/askClaude";
 import { fadeBlockHandleMoves } from "../editor/blockHandle";
+import { registerFocuser } from "../editor/focus";
 import { openMermaidLightbox, renderMermaid } from "../editor/mermaid";
 import "@milkdown/crepe/theme/common/style.css";
 
@@ -166,9 +167,9 @@ export function MilkdownEditor(props: Props) {
     });
     const ready = crepe.create().then(() => {
       baseline = crepe.getMarkdown();
-      if (propsRef.current.autoFocus) {
-        crepe.editor.action((ctx) => ctx.get(editorViewCtx).focus());
-      }
+      const view = crepe.editor.action((ctx) => ctx.get(editorViewCtx));
+      registerFocuser(view.dom, () => view.focus());
+      if (propsRef.current.autoFocus) view.focus();
     });
 
     return () => {

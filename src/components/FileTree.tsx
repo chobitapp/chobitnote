@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { FILE_DRAG_TYPE } from "../lib/fileDrag";
 import {
   basename,
   dirname,
@@ -15,9 +16,22 @@ import {
   validateName,
   validatePath,
 } from "../lib/paths";
-import { attempt, moveTabsTo, navigate, showToast, useApp } from "../state/app";
+import {
+  attempt,
+  moveTabsTo,
+  navigate,
+  openToSide,
+  showToast,
+  useApp,
+} from "../state/app";
 import { removeEntry } from "../state/fileOps";
-import { NEW_FILE_SHORTCUT, useUi } from "../state/ui";
+import {
+  isNarrow,
+  NEW_FILE_SHORTCUT,
+  OPEN_TO_SIDE_SHORTCUT,
+  opensToSide,
+  useUi,
+} from "../state/ui";
 import type { Workspace } from "../sync/workspace";
 import { type FileRecord, isDeleted, isDirty, isListed } from "../types";
 import {
@@ -319,7 +333,15 @@ export function FileTree({
             onSelect: () => startNew("new-folder", node.path),
           },
         ]
-      : []),
+      : isNarrow()
+        ? []
+        : [
+            {
+              label: "右に開く",
+              shortcut: OPEN_TO_SIDE_SHORTCUT,
+              onSelect: () => openToSide(node.path),
+            },
+          ]),
     {
       label: "名前を変更",
       shortcut: "F2",
@@ -344,8 +366,12 @@ export function FileTree({
     });
   };
 
-  const activate = (node: TreeNode) => {
+  const activate = (
+    node: TreeNode,
+    event: { metaKey: boolean; ctrlKey: boolean },
+  ) => {
     if (node.children !== null) toggle(node.path);
+    else if (opensToSide(event)) openToSide(node.path);
     else open(node.path);
   };
 
@@ -390,7 +416,7 @@ export function FileTree({
         break;
       case "Enter":
       case " ":
-        activate(node);
+        activate(node, event);
         break;
       case "F2":
         setEditing({ mode: "rename", path: node.path });
@@ -520,6 +546,9 @@ export function FileTree({
           draggable
           onDragStart={(event) => {
             event.dataTransfer.setData(DRAG_TYPE, node.path);
+            if (!isFolder) {
+              event.dataTransfer.setData(FILE_DRAG_TYPE, node.path);
+            }
             event.dataTransfer.effectAllowed = "move";
           }}
           onContextMenu={(event) => {
@@ -543,7 +572,7 @@ export function FileTree({
               setTabStop(node.path);
               setPendingFocus(null);
             }}
-            onClick={() => activate(node)}
+            onClick={(event) => activate(node, event)}
           >
             <span className={`tree-chevron ${isOpen ? "is-open" : ""}`}>
               {isFolder && <ChevronIcon />}

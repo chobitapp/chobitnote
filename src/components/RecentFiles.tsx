@@ -1,8 +1,13 @@
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 import { basename, dirname, isTextPath } from "../lib/paths";
 import { formatDateTime, formatRelativeTime } from "../lib/relativeTime";
-import { navigate, useApp } from "../state/app";
-import { type SidebarView, setSidebarView, useUi } from "../state/ui";
+import { navigate, openToSide, useApp } from "../state/app";
+import {
+  opensToSide,
+  type SidebarView,
+  setSidebarView,
+  useUi,
+} from "../state/ui";
 import { isDeleted } from "../types";
 
 const RECENT_LIMIT = 50;
@@ -66,7 +71,9 @@ export function RecentFiles({ repo }: { repo: string }) {
     if (index < 0) return;
     if (event.key === "ArrowDown") items[index + 1]?.focus();
     else if (event.key === "ArrowUp") items[index - 1]?.focus();
-    else return;
+    else if (event.key === "Enter" && opensToSide(event)) {
+      openToSide(items[index]?.dataset.path ?? "");
+    } else return;
     event.preventDefault();
   };
 
@@ -100,7 +107,11 @@ export function RecentFiles({ repo }: { repo: string }) {
                   type="button"
                   className={`search-hit recent-hit ${isCurrent ? "is-current" : ""}`}
                   aria-current={isCurrent ? "page" : undefined}
-                  onClick={() => navigate({ repo, path: file.path })}
+                  data-path={file.path}
+                  onClick={(event) => {
+                    if (opensToSide(event)) openToSide(file.path);
+                    else navigate({ repo, path: file.path });
+                  }}
                 >
                   <span className="recent-hit-line">
                     <span className="search-hit-name">
